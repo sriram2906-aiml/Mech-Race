@@ -17,7 +17,7 @@ const player = {
   x: canvas.width / 2 - 20,
   y: canvas.height - 106,
   size: 40,
-  collisionRadius: 16,
+  collisionRadius: 20,
   mass: 1.2,
   maxSpeed: 210,
   maxReverseSpeed: 58,
@@ -177,7 +177,7 @@ const rivals = [
     accent: "#85e9e1",
     scale: 0.88,
     size: 34,
-    collisionRadius: 14,
+    collisionRadius: 17,
     mass: 1,
   },
   {
@@ -190,7 +190,7 @@ const rivals = [
     accent: "#e3a8ff",
     scale: 0.88,
     size: 34,
-    collisionRadius: 14,
+    collisionRadius: 17,
     mass: 1,
   },
 ];
