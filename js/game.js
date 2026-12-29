@@ -364,21 +364,40 @@ function update(deltaSeconds, timestamp) {
     surfaceAfterMove.distance <= 38 &&
     forwardSpeed > 0;
 
+  if (race.startedAt !== null && !race.finished) {
+    const nextCheckpoint = checkpointDistances[race.checkpointIndex];
+    if (
+      surfaceAfterMove.distance <= 34 &&
+      nextCheckpoint !== undefined &&
+      race.previousProgress < nextCheckpoint &&
+      raceProgress >= nextCheckpoint
+    ) {
+      race.checkpointIndex += 1;
+    }
+    race.previousProgress = raceProgress;
+  }
+
   if (crossedStartLine) {
     if (race.startedAt === null) {
       race.startedAt = timestamp;
       race.lapStartedAt = timestamp;
       race.currentLap = 1;
-    } else if (race.currentLap >= race.totalLaps) {
+      race.previousProgress = raceProgress;
+    } else if (
+      race.checkpointIndex >= checkpointDistances.length &&
+      race.currentLap >= race.totalLaps
+    ) {
       race.finishTime = timestamp - race.startedAt;
       race.finished = true;
       player.forwardSpeed = 0;
       player.lateralSpeed = 0;
       player.velocityX = 0;
       player.velocityY = 0;
-    } else {
+    } else if (race.checkpointIndex >= checkpointDistances.length) {
       race.currentLap += 1;
       race.lapStartedAt = timestamp;
+      race.checkpointIndex = 0;
+      race.previousProgress = raceProgress;
     }
   }
   race.previousX = newCenterX;
