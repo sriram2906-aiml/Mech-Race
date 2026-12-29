@@ -120,14 +120,44 @@
         </div>
       </section>
       <p class="game__race-status" id="race-status" role="status" aria-live="polite">Ready on the grid</p>
-      <canvas
-        class="game__canvas"
-        id="game-canvas"
-        width="640"
-        height="400"
-        tabindex="0"
-        aria-label="Mech racing circuit. Use the arrow keys or WASD to race."
-      ></canvas>
+      <div class="game__arena">
+        <canvas
+          class="game__canvas"
+          id="game-canvas"
+          width="640"
+          height="400"
+          tabindex="0"
+          aria-label="Mech racing circuit. Use the arrow keys or WASD to race."
+        ></canvas>
+        <section
+          class="game__results"
+          id="results-panel"
+          aria-labelledby="results-title"
+          aria-live="polite"
+          hidden
+        >
+          <div class="game__results-card">
+            <p class="game__results-eyebrow" id="results-eyebrow">CHECKERED FLAG</p>
+            <h2 id="results-title">VICTORY</h2>
+            <p class="game__results-message" id="results-message"></p>
+            <dl class="game__results-stats">
+              <div>
+                <dt>Final position</dt>
+                <dd id="results-position"></dd>
+              </div>
+              <div>
+                <dt>Race time</dt>
+                <dd id="results-time"></dd>
+              </div>
+              <div>
+                <dt>Laps</dt>
+                <dd id="results-laps"></dd>
+              </div>
+            </dl>
+            <button class="game__results-action" id="results-action" type="button">Race again</button>
+          </div>
+        </section>
+      </div>
       <p class="game__hint">Click the arena to focus it <span aria-hidden="true">·</span> Hold SHIFT + UP / W to boost; release SHIFT and cool below 30% after overheating</p>
     </main>
   </body>

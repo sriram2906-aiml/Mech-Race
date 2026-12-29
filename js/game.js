@@ -26,6 +26,14 @@ const hud = {
   drive: document.querySelector("#drive-state"),
   audioToggle: document.querySelector("#audio-toggle"),
   audioStatus: document.querySelector("#audio-status"),
+  resultsPanel: document.querySelector("#results-panel"),
+  resultsEyebrow: document.querySelector("#results-eyebrow"),
+  resultsTitle: document.querySelector("#results-title"),
+  resultsMessage: document.querySelector("#results-message"),
+  resultsPosition: document.querySelector("#results-position"),
+  resultsTime: document.querySelector("#results-time"),
+  resultsLaps: document.querySelector("#results-laps"),
+  resultsAction: document.querySelector("#results-action"),
   checkpoints: [
     document.querySelector("#checkpoint-1"),
     document.querySelector("#checkpoint-2"),
@@ -674,6 +682,7 @@ function initializeRivals() {
     rival.walkAmount = 0;
     rival.started = false;
     rival.finished = false;
+    rival.finishTime = null;
     rival.currentLap = 0;
     rival.checkpointIndex = 0;
     rival.hazardCooldown = 0;
@@ -771,6 +780,8 @@ function resetRace(totalLaps) {
   race.lapStartedAt = null;
   race.finishTime = null;
   race.finished = false;
+  hud.resultsPanel.hidden = true;
+  hud.resultsPanel.classList.remove("is-victory");
   race.checkpointIndex = 0;
   race.previousProgress = 0;
   player.x = canvas.width / 2 - player.size / 2;
@@ -837,6 +848,13 @@ hud.tutorialAction.addEventListener("click", () => {
     tutorial.completed = false;
     resetRace(3);
   }
+});
+
+hud.resultsAction.addEventListener("click", () => {
+  if (race.totalLaps === 1) {
+    tutorial.completed = false;
+  }
+  resetRace(3);
 });
 
 renderTutorial();

@@ -396,6 +396,11 @@ h1 {
   letter-spacing: 0.04em;
 }
 
+.game__arena {
+  position: relative;
+  isolation: isolate;
+}
+
 .game__canvas {
   display: block;
   width: 100%;
@@ -410,6 +415,124 @@ h1 {
 .game__canvas:focus-visible {
   outline: 3px solid #8df0a3;
   outline-offset: 4px;
+}
+
+.game__results {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  overflow: auto;
+  border-radius: 18px;
+  background: rgb(3 12 12 / 78%);
+  backdrop-filter: blur(6px);
+}
+
+.game__results[hidden] {
+  display: none;
+}
+
+.game__results-card {
+  width: min(100%, 390px);
+  padding: clamp(18px, 5vw, 28px);
+  border: 1px solid rgb(88 216 209 / 42%);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 0, rgb(88 216 209 / 15%), transparent 58%),
+    linear-gradient(145deg, #102421, #101a20 72%);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 48%), 0 0 32px rgb(88 216 209 / 12%);
+  text-align: center;
+}
+
+.game__results.is-victory .game__results-card {
+  border-color: rgb(141 240 163 / 55%);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 48%), 0 0 36px rgb(141 240 163 / 18%);
+}
+
+.game__results-eyebrow {
+  margin: 0 0 8px;
+  color: #83e6dc;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+}
+
+.game__results.is-victory .game__results-eyebrow {
+  color: #8df0a3;
+}
+
+.game__results h2 {
+  margin: 0;
+  color: #f3f8f2;
+  font-size: clamp(2rem, 8vw, 3rem);
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.game__results-message {
+  margin: 10px 0 18px;
+  color: #b6c8bd;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.game__results-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.game__results-stats div {
+  min-width: 0;
+  padding: 9px 5px;
+  border: 1px solid rgb(165 222 177 / 14%);
+  border-radius: 8px;
+  background: rgb(7 19 15 / 65%);
+}
+
+.game__results-stats dt {
+  color: #86a193;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game__results-stats dd {
+  margin: 4px 0 0;
+  color: #f3f8f2;
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.game__results-action {
+  width: 100%;
+  padding: 11px 16px;
+  border: 1px solid #58d8d1;
+  border-radius: 9px;
+  background: #173c3b;
+  color: #e9fffa;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.game__results.is-victory .game__results-action {
+  border-color: #8df0a3;
+  background: #1d432f;
+  color: #eaffee;
+}
+
+.game__results-action:hover,
+.game__results-action:focus-visible {
+  filter: brightness(1.2);
+  outline: 2px solid #f3f8f2;
+  outline-offset: 3px;
 }
 
 .game__hint {
