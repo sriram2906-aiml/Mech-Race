@@ -24,6 +24,8 @@ const hud = {
   lapProgressFill: document.querySelector("#lap-progress span"),
   lapProgressReadout: document.querySelector("#lap-progress-readout"),
   drive: document.querySelector("#drive-state"),
+  audioToggle: document.querySelector("#audio-toggle"),
+  audioStatus: document.querySelector("#audio-status"),
   checkpoints: [
     document.querySelector("#checkpoint-1"),
     document.querySelector("#checkpoint-2"),
@@ -189,6 +191,222 @@ const movementKeys = new Set([
   "d",
   "Shift",
 ]);
+const audioState = {
+  context: null,
+  masterGain: null,
+  engineGain: null,
+  engineFilter: null,
+  engineOscillator: null,
+  engineSubOscillator: null,
+  musicGain: null,
+  musicOscillators: [],
+  bassGain: null,
+  bassOscillator: null,
+  lastBeat: -1,
+  lastBar: -1,
+  graphReady: false,
+};
+const musicChords = [
+  { root: 110, third: 130.81, fifth: 164.81 },
+  { root: 98, third: 116.54, fifth: 146.83 },
+  { root: 82.41, third: 98, fifth: 123.47 },
+  { root: 92.5, third: 110, fifth: 138.59 },
+];
+
+function createAudioGraph() {
+  const context = audioState.context;
+  audioState.masterGain = context.createGain();
+  audioState.masterGain.gain.value = 0.4;
+  audioState.masterGain.connect(context.destination);
+
+  audioState.engineFilter = context.createBiquadFilter();
+  audioState.engineFilter.type = "lowpass";
+  audioState.engineFilter.frequency.value = 220;
+  audioState.engineFilter.Q.value = 0.7;
+  audioState.engineGain = context.createGain();
+  audioState.engineGain.gain.value = 0.015;
+  audioState.engineFilter.connect(audioState.engineGain);
+  audioState.engineGain.connect(audioState.masterGain);
+
+  audioState.engineOscillator = context.createOscillator();
+  audioState.engineOscillator.type = "sawtooth";
+  audioState.engineOscillator.frequency.value = 42;
+  audioState.engineOscillator.connect(audioState.engineFilter);
+  audioState.engineOscillator.start();
+
+  audioState.engineSubOscillator = context.createOscillator();
+  audioState.engineSubOscillator.type = "triangle";
+  audioState.engineSubOscillator.frequency.value = 21;
+  audioState.engineSubOscillator.connect(audioState.engineFilter);
+  audioState.engineSubOscillator.start();
+
+  audioState.musicGain = context.createGain();
+  audioState.musicGain.gain.value = 0.075;
+  audioState.musicGain.connect(audioState.masterGain);
+  audioState.musicOscillators = ["sine", "triangle", "sine"].map((type, index) => {
+    const oscillator = context.createOscillator();
+    oscillator.type = type;
+    oscillator.frequency.value = musicChords[0][["root", "third", "fifth"][index]];
+    oscillator.connect(audioState.musicGain);
+    oscillator.start();
+    return oscillator;
+  });
+
+  audioState.bassGain = context.createGain();
+  audioState.bassGain.gain.value = 0.07;
+  audioState.bassGain.connect(audioState.masterGain);
+  audioState.bassOscillator = context.createOscillator();
+  audioState.bassOscillator.type = "sine";
+  audioState.bassOscillator.frequency.value = musicChords[0].root / 2;
+  audioState.bassOscillator.connect(audioState.bassGain);
+  audioState.bassOscillator.start();
+}
+
+function playAudioPulse(frequency, duration, volume, type) {
+  const context = audioState.context;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const now = context.currentTime;
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  oscillator.connect(gain);
+  gain.connect(audioState.masterGain);
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    gain.disconnect();
+  };
+  oscillator.start(now);
+  oscillator.stop(now + duration + 0.02);
+}
+
+function updateAudio() {
+  const context = audioState.context;
+  if (!context || context.state !== "running" || !audioState.graphReady) {
+    return;
+  }
+
+  const now = context.currentTime;
+  const speedRatio = Math.min(1, Math.abs(player.forwardSpeed) / player.maxSpeed);
+  const enginePitch = Math.max(
+    28,
+    42 +
+      speedRatio * 92 +
+      (player.isAccelerating ? 12 : 0) +
+      (player.boosting ? 30 : 0) -
+      (player.isBraking ? 8 : 0),
+  );
+  audioState.engineOscillator.frequency.setTargetAtTime(enginePitch, now, 0.08);
+  audioState.engineSubOscillator.frequency.setTargetAtTime(enginePitch / 2, now, 0.08);
+  audioState.engineFilter.frequency.setTargetAtTime(220 + speedRatio * 920, now, 0.12);
+  audioState.engineGain.gain.setTargetAtTime(
+    0.015 + speedRatio * 0.045 + (player.boosting ? 0.025 : 0),
+    now,
+    0.12,
+  );
+
+  const beatDuration = 60 / 104;
+  const beat = Math.floor(now / beatDuration);
+  if (beat !== audioState.lastBeat) {
+    audioState.lastBeat = beat;
+    if (beat % 4 === 0) {
+      playAudioPulse(62, 0.19, 0.055, "sine");
+    } else if (beat % 4 === 2) {
+      playAudioPulse(48, 0.15, 0.035, "sine");
+    } else if (beat % 2 === 1) {
+      playAudioPulse(1100, 0.045, 0.009, "triangle");
+    }
+  }
+
+  const bar = Math.floor(beat / 4);
+  if (bar !== audioState.lastBar) {
+    audioState.lastBar = bar;
+    const chord = musicChords[bar % musicChords.length];
+    ["root", "third", "fifth"].forEach((note, index) => {
+      audioState.musicOscillators[index].frequency.setTargetAtTime(
+        chord[note],
+        now,
+        0.3,
+      );
+    });
+    audioState.bassOscillator.frequency.setTargetAtTime(chord.root / 2, now, 0.25);
+  }
+}
+
+function resetAudioGraph() {
+  audioState.masterGain = null;
+  audioState.engineGain = null;
+  audioState.engineFilter = null;
+  audioState.engineOscillator = null;
+  audioState.engineSubOscillator = null;
+  audioState.musicGain = null;
+  audioState.musicOscillators = [];
+  audioState.bassGain = null;
+  audioState.bassOscillator = null;
+  audioState.graphReady = false;
+  audioState.lastBeat = -1;
+  audioState.lastBar = -1;
+}
+
+async function enableAudio() {
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) {
+    hud.audioStatus.textContent = "Audio is not supported by this browser.";
+    hud.audioToggle.disabled = true;
+    return;
+  }
+
+  try {
+    if (!audioState.context) {
+      audioState.context = new AudioContextConstructor();
+    }
+    if (!audioState.graphReady) {
+      createAudioGraph();
+      audioState.graphReady = true;
+    }
+    await audioState.context.resume();
+    if (audioState.context.state !== "running") {
+      hud.audioToggle.textContent = "Resume audio";
+      hud.audioToggle.setAttribute("aria-pressed", "false");
+      hud.audioStatus.textContent = "Audio is paused by the browser. Activate Resume audio to continue.";
+      return;
+    }
+    audioState.lastBeat = -1;
+    audioState.lastBar = -1;
+    hud.audioToggle.textContent = "Mute audio";
+    hud.audioToggle.setAttribute("aria-pressed", "true");
+    hud.audioStatus.textContent = "Engine sounds and background music are on.";
+  } catch (error) {
+    hud.audioToggle.textContent = "Retry audio";
+    hud.audioToggle.setAttribute("aria-pressed", "false");
+    hud.audioStatus.textContent = `Audio could not start: ${error.message}`;
+  }
+}
+
+async function disableAudio() {
+  try {
+    await audioState.context.close();
+    audioState.context = null;
+    resetAudioGraph();
+    hud.audioToggle.textContent = "Enable audio";
+    hud.audioToggle.setAttribute("aria-pressed", "false");
+    hud.audioStatus.textContent = "Sound is off. Enable audio for mech engine sounds and background music.";
+  } catch (error) {
+    hud.audioStatus.textContent = `Audio could not be muted: ${error.message}`;
+  }
+}
+
+hud.audioToggle.addEventListener("click", async () => {
+  hud.audioToggle.disabled = true;
+  if (audioState.context && audioState.context.state === "running") {
+    await disableAudio();
+  } else {
+    await enableAudio();
+  }
+  hud.audioToggle.disabled = false;
+});
 
 function sampleClosedTrack(waypoints, stepsPerSegment = 8) {
   const samples = [];
