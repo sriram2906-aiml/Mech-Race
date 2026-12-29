@@ -141,8 +141,28 @@ const trackLength = trackSegmentLengths.reduce((total, length) => total + length
 const finishLineProgress = getNearestTrackPosition(finishLine.x, finishLine.y).progress;
 const checkpointDistances = [0.25, 0.5, 0.75].map((fraction) => trackLength * fraction);
 const rivals = [
-  { distance: 270, speed: 128, walkCycle: 0, color: "#548eb7", accent: "#85e9e1", scale: 0.88, size: 34 },
-  { distance: 920, speed: 112, walkCycle: 1.8, color: "#8970b8", accent: "#e3a8ff", scale: 0.88, size: 34 },
+  {
+    distance: (finishLineProgress - 85 + trackLength) % trackLength,
+    maxSpeed: 178,
+    acceleration: 220,
+    steeringRate: 2.45,
+    walkCycle: 0,
+    color: "#548eb7",
+    accent: "#85e9e1",
+    scale: 0.88,
+    size: 34,
+  },
+  {
+    distance: (finishLineProgress - 165 + trackLength) % trackLength,
+    maxSpeed: 190,
+    acceleration: 245,
+    steeringRate: 2.65,
+    walkCycle: 1.8,
+    color: "#8970b8",
+    accent: "#e3a8ff",
+    scale: 0.88,
+    size: 34,
+  },
 ];
 
 function getTrackPosition(distance) {
@@ -192,6 +212,61 @@ function getNearestTrackPosition(x, y) {
 
   return { distance: nearestDistance, progress };
 }
+
+function updateBoostHeat(mech, boostRequested, boostHeld, deltaSeconds) {
+  if (mech.overheated) {
+    mech.heat = Math.max(0, mech.heat - mech.coolingPerSecond * deltaSeconds);
+    if (mech.heat <= mech.overheatReset && !boostHeld) {
+      mech.overheated = false;
+    }
+  } else if (boostRequested) {
+    mech.heat = Math.min(
+      mech.maxHeat,
+      mech.heat + mech.heatPerSecond * deltaSeconds,
+    );
+    if (mech.heat >= mech.maxHeat) {
+      mech.overheated = true;
+    }
+  } else {
+    mech.heat = Math.max(0, mech.heat - mech.coolingPerSecond * deltaSeconds);
+  }
+  mech.boosting = boostRequested && !mech.overheated;
+}
+
+function initializeRivals() {
+  rivals.forEach((rival) => {
+    const position = getTrackPosition(rival.distance);
+    rival.x = position.x - rival.size / 2;
+    rival.y = position.y - rival.size / 2;
+    rival.angle = position.angle;
+    rival.forwardSpeed = 0;
+    rival.lateralSpeed = 0;
+    rival.velocityX = 0;
+    rival.velocityY = 0;
+    rival.braking = 360;
+    rival.roadGrip = 7.5;
+    rival.grassGrip = 1.8;
+    rival.heat = 0;
+    rival.maxHeat = 100;
+    rival.heatPerSecond = 34;
+    rival.coolingPerSecond = 30;
+    rival.overheatReset = 30;
+    rival.boostSpeedMultiplier = 1.24;
+    rival.boostAccelerationMultiplier = 1.6;
+    rival.overheated = false;
+    rival.boosting = false;
+    rival.walkAmount = 0;
+    rival.started = false;
+    rival.finished = false;
+    rival.currentLap = 0;
+    rival.checkpointIndex = 0;
+    rival.previousX = position.x;
+    rival.previousProgress =
+      (rival.distance - finishLineProgress + trackLength) % trackLength;
+  });
+}
+
+initializeRivals();
 
 function formatRaceTime(milliseconds) {
   const tenths = Math.floor(Math.max(0, milliseconds) / 100);
@@ -310,6 +385,184 @@ function updateRaceHud(timestamp, onTrack) {
   }
 }
 
+function shortestAngleDifference(target, current) {
+  return Math.atan2(Math.sin(target - current), Math.cos(target - current));
+}
+
+function updateRival(rival, deltaSeconds) {
+  const centerX = rival.x + rival.size / 2;
+  const centerY = rival.y + rival.size / 2;
+  const currentTrackPosition = getNearestTrackPosition(centerX, centerY);
+  rival.distance = currentTrackPosition.progress;
+
+  const lookAhead = 34 + Math.max(0, rival.forwardSpeed) * 0.24;
+  const target = getTrackPosition(rival.distance + lookAhead);
+  const desiredAngle = Math.atan2(target.y - centerY, target.x - centerX) + Math.PI / 2;
+  const angleError = shortestAngleDifference(desiredAngle, rival.angle);
+  const curveStart = getTrackPosition(rival.distance + 28);
+  const curveAhead = getTrackPosition(rival.distance + 92);
+  const curveSeverity = Math.abs(shortestAngleDifference(curveAhead.angle, curveStart.angle));
+  const targetSpeed = rival.maxSpeed * (1 - Math.min(0.32, curveSeverity * 0.2));
+
+  const playerPosition = getNearestTrackPosition(
+    player.x + player.size / 2,
+    player.y + player.size / 2,
+  );
+  const playerProgress =
+    (playerPosition.progress - finishLineProgress + trackLength) % trackLength;
+  const rivalProgress =
+    (rival.distance - finishLineProgress + trackLength) % trackLength;
+  const playerRaceDistance =
+    (race.currentLap > 0 ? race.currentLap - 1 : 0) * trackLength + playerProgress;
+  const rivalRaceDistance = rival.started
+    ? (rival.currentLap - 1) * trackLength + rivalProgress
+    : rivalProgress - trackLength;
+  const chasing = race.startedAt !== null && rivalRaceDistance < playerRaceDistance - 50;
+
+  let throttle = 0;
+  if (rival.forwardSpeed < targetSpeed - 7) {
+    throttle = 1;
+  } else if (rival.forwardSpeed > targetSpeed + 10) {
+    throttle = -1;
+  }
+  const hasClearLine = curveSeverity < 0.3 && Math.abs(angleError) < 0.34;
+  const boostRequested =
+    !rival.finished &&
+    !rival.overheated &&
+    rival.heat < 78 &&
+    hasClearLine &&
+    (throttle > 0 || (chasing && rival.forwardSpeed < rival.maxSpeed * 1.08));
+  if (boostRequested) {
+    throttle = 1;
+  }
+  updateBoostHeat(rival, boostRequested, boostRequested, deltaSeconds);
+
+  const onTrack = currentTrackPosition.distance <= 34;
+  const normalSpeedLimit = onTrack ? rival.maxSpeed : rival.maxSpeed * 0.42;
+  const boostSpeedLimit = onTrack
+    ? rival.maxSpeed * rival.boostSpeedMultiplier
+    : rival.maxSpeed * 0.48;
+  let forwardSpeed = rival.finished ? 0 : rival.forwardSpeed;
+  let lateralSpeed = rival.finished ? 0 : rival.lateralSpeed;
+
+  if (!rival.finished) {
+    if (throttle > 0) {
+      if (rival.boosting) {
+        forwardSpeed +=
+          rival.acceleration *
+          rival.boostAccelerationMultiplier *
+          (onTrack ? 1 : 0.48) *
+          deltaSeconds;
+      } else if (forwardSpeed < normalSpeedLimit) {
+        forwardSpeed += rival.acceleration * (onTrack ? 1 : 0.48) * deltaSeconds;
+      } else {
+        forwardSpeed = Math.max(
+          normalSpeedLimit,
+          forwardSpeed - (onTrack ? 90 : 260) * deltaSeconds,
+        );
+      }
+    } else if (throttle < 0) {
+      forwardSpeed = Math.max(0, forwardSpeed - rival.braking * deltaSeconds);
+    } else {
+      forwardSpeed *= Math.exp(-(onTrack ? 0.72 : 2.1) * deltaSeconds);
+    }
+  }
+
+  const speedLimit = rival.boosting
+    ? boostSpeedLimit
+    : Math.max(normalSpeedLimit, Math.max(0, rival.forwardSpeed));
+  forwardSpeed = Math.max(0, Math.min(speedLimit, forwardSpeed));
+  lateralSpeed *= Math.exp(-(onTrack ? rival.roadGrip : rival.grassGrip) * deltaSeconds);
+
+  if (!rival.finished) {
+    const steering = Math.max(-1, Math.min(1, angleError * 1.7));
+    const speedRatio = Math.min(1, forwardSpeed / rival.maxSpeed);
+    rival.angle +=
+      steering *
+      rival.steeringRate *
+      (0.2 + speedRatio * 0.8) *
+      deltaSeconds;
+  }
+
+  const forwardX = Math.sin(rival.angle);
+  const forwardY = -Math.cos(rival.angle);
+  const rightX = Math.cos(rival.angle);
+  const rightY = Math.sin(rival.angle);
+  rival.velocityX = forwardX * forwardSpeed + rightX * lateralSpeed;
+  rival.velocityY = forwardY * forwardSpeed + rightY * lateralSpeed;
+  rival.x += rival.velocityX * deltaSeconds;
+  rival.y += rival.velocityY * deltaSeconds;
+
+  if (
+    rival.x < 0 ||
+    rival.x > canvas.width - rival.size ||
+    rival.y < 0 ||
+    rival.y > canvas.height - rival.size
+  ) {
+    rival.x = Math.max(0, Math.min(canvas.width - rival.size, rival.x));
+    rival.y = Math.max(0, Math.min(canvas.height - rival.size, rival.y));
+    forwardSpeed = 0;
+    lateralSpeed = 0;
+    rival.velocityX = 0;
+    rival.velocityY = 0;
+  }
+
+  rival.forwardSpeed = forwardSpeed;
+  rival.lateralSpeed = lateralSpeed;
+  rival.walkAmount = Math.min(1, forwardSpeed / rival.maxSpeed);
+  rival.walkCycle += deltaSeconds * (4 + rival.walkAmount * 8);
+
+  const newCenterX = rival.x + rival.size / 2;
+  const newCenterY = rival.y + rival.size / 2;
+  const newTrackPosition = getNearestTrackPosition(newCenterX, newCenterY);
+  rival.distance = newTrackPosition.progress;
+  const newProgress =
+    (newTrackPosition.progress - finishLineProgress + trackLength) % trackLength;
+  if (rival.started && !rival.finished) {
+    const nextCheckpoint = checkpointDistances[rival.checkpointIndex];
+    const progressChange = newProgress - rival.previousProgress;
+    if (
+      newTrackPosition.distance <= 34 &&
+      nextCheckpoint !== undefined &&
+      forwardSpeed > 0 &&
+      progressChange >= 0 &&
+      progressChange < trackLength * 0.1 &&
+      rival.previousProgress < nextCheckpoint &&
+      newProgress >= nextCheckpoint
+    ) {
+      rival.checkpointIndex += 1;
+    }
+    rival.previousProgress = newProgress;
+  }
+
+  const crossedStartLine =
+    rival.previousX >= finishLine.x &&
+    newCenterX < finishLine.x &&
+    Math.abs(newCenterY - finishLine.y) <= finishLine.halfWidth &&
+    newTrackPosition.distance <= 38 &&
+    forwardSpeed > 0;
+  if (crossedStartLine) {
+    if (!rival.started) {
+      rival.started = true;
+      rival.currentLap = 1;
+      rival.checkpointIndex = 0;
+      rival.previousProgress = newProgress;
+    } else if (rival.checkpointIndex >= checkpointDistances.length) {
+      if (rival.currentLap >= race.totalLaps) {
+        rival.finished = true;
+        rival.forwardSpeed = 0;
+        rival.velocityX = 0;
+        rival.velocityY = 0;
+      } else {
+        rival.currentLap += 1;
+        rival.checkpointIndex = 0;
+        rival.previousProgress = newProgress;
+      }
+    }
+  }
+  rival.previousX = newCenterX;
+}
+
 function update(deltaSeconds, timestamp) {
   const throttle =
     Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w")) -
@@ -323,23 +576,7 @@ function update(deltaSeconds, timestamp) {
   const onTrack = surfaceBeforeMove.distance <= 34;
   const boostHeld = pressedKeys.has("Shift");
   const boostRequested = boostHeld && throttle > 0 && !race.finished;
-  if (player.overheated) {
-    player.heat = Math.max(0, player.heat - player.coolingPerSecond * deltaSeconds);
-    if (player.heat <= player.overheatReset && !boostHeld) {
-      player.overheated = false;
-    }
-  } else if (boostRequested) {
-    player.heat = Math.min(
-      player.maxHeat,
-      player.heat + player.heatPerSecond * deltaSeconds,
-    );
-    if (player.heat >= player.maxHeat) {
-      player.overheated = true;
-    }
-  } else {
-    player.heat = Math.max(0, player.heat - player.coolingPerSecond * deltaSeconds);
-  }
-  player.boosting = boostRequested && !player.overheated;
+  updateBoostHeat(player, boostRequested, boostHeld, deltaSeconds);
 
   const normalSpeedLimit = onTrack ? player.maxSpeed : player.maxSpeed * 0.42;
   const boostSpeedLimit = onTrack
@@ -477,14 +714,7 @@ function update(deltaSeconds, timestamp) {
   }
   race.previousX = newCenterX;
 
-  rivals.forEach((rival) => {
-    rival.distance = (rival.distance + rival.speed * deltaSeconds) % trackLength;
-    rival.walkCycle += deltaSeconds * 8;
-    const position = getTrackPosition(rival.distance);
-    rival.x = position.x - rival.size / 2;
-    rival.y = position.y - rival.size / 2;
-    rival.angle = position.angle;
-  });
+  rivals.forEach((rival) => updateRival(rival, deltaSeconds));
 
   updateRaceHud(timestamp, surfaceAfterMove.distance <= 34);
 }
