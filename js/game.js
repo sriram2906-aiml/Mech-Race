@@ -2029,12 +2029,14 @@ function drawTrackSafetyLights(timestamp) {
   context.restore();
 }
 
-function drawTrackObstacles() {
+function drawTrackObstacles(timestamp) {
   trackObstacles.forEach((obstacle) => {
+    const disabled = obstacle.disabledUntil > timestamp;
     const position = getTrackObstaclePosition(obstacle);
     context.save();
     context.translate(position.x, position.y);
     context.rotate(position.angle);
+    context.globalAlpha = disabled ? 0.42 : 1;
     context.fillStyle = "rgb(0 0 0 / 48%)";
     context.beginPath();
     context.ellipse(2, 4, 9, 5, 0, 0, Math.PI * 2);
@@ -2043,7 +2045,7 @@ function drawTrackObstacles() {
     context.beginPath();
     context.ellipse(0, 3, 8, 4, 0, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = obstacle.color;
+    context.fillStyle = disabled ? "#58d8d1" : obstacle.color;
     context.beginPath();
     context.moveTo(0, -8);
     context.lineTo(5, 3);
@@ -2054,24 +2056,35 @@ function drawTrackObstacles() {
     context.fillRect(-3, -1, 6, 2);
     context.fillStyle = "#27353b";
     context.fillRect(-7, 4, 14, 2);
+    if (disabled) {
+      context.globalAlpha = 0.8;
+      context.strokeStyle = "#8fffee";
+      context.shadowColor = "#58d8d1";
+      context.shadowBlur = 8;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.ellipse(0, 0, 11, 9, 0, 0, Math.PI * 2);
+      context.stroke();
+    }
     context.restore();
   });
 }
 
 function drawHazardZones(timestamp) {
   trackHazards.forEach((hazard) => {
+    const disabled = hazard.disabledUntil > timestamp;
     const active = isTrackHazardActive(hazard, timestamp);
     const position = getTrackPosition(hazard.distance);
-    const color = active ? "#ff725d" : "#b77e55";
+    const color = disabled ? "#58d8d1" : active ? "#ff725d" : "#b77e55";
     context.save();
     context.translate(position.x, position.y);
     context.rotate(position.angle);
-    context.globalAlpha = active ? 0.9 : 0.42;
+    context.globalAlpha = disabled ? 0.72 : active ? 0.9 : 0.42;
     context.shadowColor = color;
     context.shadowBlur = active ? 10 : 3;
     context.strokeStyle = color;
     context.lineWidth = active ? 4 : 2;
-    context.setLineDash(active ? [5, 3] : [3, 6]);
+    context.setLineDash(disabled ? [2, 4] : active ? [5, 3] : [3, 6]);
     context.beginPath();
     context.moveTo(-33, 0);
     context.lineTo(33, 0);
@@ -2080,7 +2093,11 @@ function drawHazardZones(timestamp) {
     context.fillStyle = color;
     context.font = "700 6px system-ui, sans-serif";
     context.textAlign = "center";
-    context.fillText(active ? "ARC SURGE" : "SURGE ZONE", 0, -6);
+    context.fillText(
+      disabled ? "EMP OFFLINE" : active ? "ARC SURGE" : "SURGE ZONE",
+      0,
+      -6,
+    );
     context.restore();
   });
 }
@@ -2658,13 +2675,28 @@ function drawMechs(timestamp) {
   drawMech(player, player.walkAmount, timestamp);
 }
 
-function drawMovingObstacles() {
+function drawMovingObstacles(timestamp) {
   movingHazards.forEach((hazard) => {
+    const disabled = hazard.disabledUntil > timestamp;
     const centerX = hazard.x + hazard.size / 2;
     const centerY = hazard.y + hazard.size / 2;
     context.save();
     context.translate(centerX, centerY);
     context.rotate(hazard.angle);
+    if (disabled) {
+      context.globalAlpha = 0.52;
+      context.save();
+      context.strokeStyle = "#80fff1";
+      context.shadowColor = "#58d8d1";
+      context.shadowBlur = 12;
+      context.lineWidth = 2;
+      context.setLineDash([4, 3]);
+      context.beginPath();
+      context.ellipse(0, 0, 19, 16, 0, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+      context.restore();
+    }
 
     context.fillStyle = "rgb(0 0 0 / 48%)";
     context.beginPath();
@@ -2693,7 +2725,7 @@ function drawMovingObstacles() {
     context.lineTo(-9, 6);
     context.closePath();
     context.fill();
-    context.strokeStyle = hazard.color;
+    context.strokeStyle = disabled ? "#58d8d1" : hazard.color;
     context.lineWidth = 2;
     context.stroke();
 
@@ -2713,6 +2745,18 @@ function drawMovingObstacles() {
     context.beginPath();
     context.arc(0, -11, 2.5 + Math.sin(hazard.walkCycle * 3) * 0.5, 0, Math.PI * 2);
     context.fill();
+    if (disabled) {
+      context.globalAlpha = 1;
+      context.strokeStyle = "#c8fff7";
+      context.shadowBlur = 0;
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(-5, -4);
+      context.lineTo(5, 4);
+      context.moveTo(5, -4);
+      context.lineTo(-5, 4);
+      context.stroke();
+    }
     context.restore();
   });
 }
@@ -2720,7 +2764,8 @@ function drawMovingObstacles() {
 function draw(timestamp) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   drawCircuit(timestamp);
-  drawMovingObstacles();
+  drawMovingObstacles(timestamp);
+  drawEmpPulse(timestamp);
   drawMechs(timestamp);
 }
 
