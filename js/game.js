@@ -92,6 +92,24 @@ const trackWaypoints = [
   { x: 211, y: 320 },
 ];
 
+const arenaTrees = [
+  { x: 35, y: 83, scale: 1 },
+  { x: 85, y: 34, scale: 0.8 },
+  { x: 165, y: 26, scale: 0.75 },
+  { x: 470, y: 27, scale: 0.8 },
+  { x: 555, y: 35, scale: 0.9 },
+  { x: 610, y: 94, scale: 1 },
+  { x: 617, y: 300, scale: 0.9 },
+  { x: 560, y: 367, scale: 0.85 },
+  { x: 475, y: 377, scale: 0.8 },
+  { x: 165, y: 377, scale: 0.8 },
+  { x: 82, y: 363, scale: 0.9 },
+  { x: 29, y: 300, scale: 0.9 },
+  { x: 26, y: 175, scale: 0.8 },
+];
+const grandstand = { x: 247, y: 13, width: 146, height: 24 };
+const pitBuilding = { x: 5, y: 177, width: 29, height: 46 };
+
 const pressedKeys = new Set();
 const movementKeys = new Set([
   "ArrowUp",
@@ -803,23 +821,9 @@ function drawCircuit() {
   }
   context.restore();
 
-  [
-    [35, 83, 1],
-    [85, 34, 0.8],
-    [165, 26, 0.75],
-    [470, 27, 0.8],
-    [555, 35, 0.9],
-    [610, 94, 1],
-    [617, 300, 0.9],
-    [560, 367, 0.85],
-    [475, 377, 0.8],
-    [165, 377, 0.8],
-    [82, 363, 0.9],
-    [29, 300, 0.9],
-    [26, 175, 0.8],
-  ].forEach(([x, y, scale]) => drawTree(x, y, scale));
+  arenaTrees.forEach(({ x, y, scale }) => drawTree(x, y, scale));
 
-  drawStand(247, 13, 146, 24);
+  drawStand(grandstand.x, grandstand.y, grandstand.width, grandstand.height);
 
   context.save();
   context.shadowColor = "rgb(0 0 0 / 45%)";
@@ -883,15 +887,15 @@ function drawCircuit() {
   }
 
   context.fillStyle = "#263a32";
-  context.fillRect(5, 177, 29, 46);
+  context.fillRect(pitBuilding.x, pitBuilding.y, pitBuilding.width, pitBuilding.height);
   context.fillStyle = "#93c98e";
-  context.fillRect(8, 181, 23, 3);
+  context.fillRect(pitBuilding.x + 3, pitBuilding.y + 4, pitBuilding.width - 6, 3);
   context.fillStyle = "#b8c5ac";
   context.font = "700 7px system-ui, sans-serif";
   context.textAlign = "center";
-  context.fillText("PIT", 19, 199);
+  context.fillText("PIT", pitBuilding.x + pitBuilding.width / 2, pitBuilding.y + 22);
   context.fillStyle = "#6e8e75";
-  context.fillRect(10, 207, 18, 8);
+  context.fillRect(pitBuilding.x + 5, pitBuilding.y + 30, pitBuilding.width - 11, 8);
 }
 
 function drawMech(mech, walkAmount = 1) {
