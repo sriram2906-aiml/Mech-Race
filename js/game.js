@@ -1487,11 +1487,11 @@ function updateRival(rival, deltaSeconds, timestamp) {
   lateralSpeed *= Math.exp(-(onTrack ? rival.roadGrip : rival.grassGrip) * deltaSeconds);
 
   const steering = Math.max(-1, Math.min(1, angleError * 1.7));
-  const speedRatio = Math.min(1, forwardSpeed / rival.maxSpeed);
+  const steeringSpeedRatio = Math.min(1, forwardSpeed / rival.maxSpeed);
   rival.angle +=
     steering *
     rival.steeringRate *
-    (0.2 + speedRatio * 0.8) *
+    (0.2 + steeringSpeedRatio * 0.8) *
     deltaSeconds;
 
   const forwardX = Math.sin(rival.angle);
