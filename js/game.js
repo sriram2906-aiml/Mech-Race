@@ -20,6 +20,8 @@ const player = {
   steeringRate: 2.2,
   roadGrip: 8,
   grassGrip: 1.7,
+  forwardSpeed: 0,
+  lateralSpeed: 0,
   velocityX: 0,
   velocityY: 0,
   angle: -Math.PI / 2,
@@ -144,6 +146,42 @@ function getTrackPosition(distance) {
   return trackSamples[0];
 }
 
+function getNearestTrackPosition(x, y) {
+  let nearestDistance = Infinity;
+  let progress = 0;
+  let distanceAlongTrack = 0;
+
+  for (let index = 0; index < trackSamples.length; index += 1) {
+    const start = trackSamples[index];
+    const end = trackSamples[(index + 1) % trackSamples.length];
+    const segmentLength = trackSegmentLengths[index];
+    const deltaX = end.x - start.x;
+    const deltaY = end.y - start.y;
+    const progressOnSegment = Math.max(
+      0,
+      Math.min(1, ((x - start.x) * deltaX + (y - start.y) * deltaY) / (segmentLength * segmentLength)),
+    );
+    const nearestX = start.x + deltaX * progressOnSegment;
+    const nearestY = start.y + deltaY * progressOnSegment;
+    const distance = Math.hypot(x - nearestX, y - nearestY);
+
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      progress = distanceAlongTrack + segmentLength * progressOnSegment;
+    }
+    distanceAlongTrack += segmentLength;
+  }
+
+  return { distance: nearestDistance, progress };
+}
+
+function formatRaceTime(milliseconds) {
+  const tenths = Math.floor(Math.max(0, milliseconds) / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor(tenths / 10) % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths % 10}`;
+}
+
 function traceTrackPath(points) {
   context.beginPath();
   context.moveTo(points[0].x, points[0].y);
@@ -200,55 +238,129 @@ window.addEventListener("keyup", (event) => {
 
 canvas.addEventListener("blur", () => pressedKeys.clear());
 
-function update(deltaSeconds) {
-  const horizontal =
+function updateRaceHud(timestamp, onTrack) {
+  const elapsed = race.startedAt === null
+    ? 0
+    : race.finished
+      ? race.finishTime
+      : timestamp - race.startedAt;
+
+  hud.lap.textContent = race.currentLap ? `${race.currentLap} / ${race.totalLaps}` : "READY";
+  hud.speed.textContent = String(Math.round(Math.max(0, player.forwardSpeed) * (240 / player.maxSpeed)));
+  hud.time.textContent = formatRaceTime(elapsed);
+  hud.surface.textContent = onTrack ? "ASPHALT" : "GRASS";
+
+  if (race.finished) {
+    hud.status.textContent = `FINISH • ${formatRaceTime(race.finishTime)}`;
+  } else if (race.startedAt !== null) {
+    hud.status.textContent = `LAP ${race.currentLap} / ${race.totalLaps} • ${onTrack ? "ON CIRCUIT" : "OFF-TRACK • LOW GRIP"}`;
+  } else {
+    hud.status.textContent = "READY • CROSS THE START LINE TO BEGIN";
+  }
+}
+
+function update(deltaSeconds, timestamp) {
+  const throttle =
+    Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w")) -
+    Number(pressedKeys.has("ArrowDown") || pressedKeys.has("s"));
+  const steering =
     Number(pressedKeys.has("ArrowRight") || pressedKeys.has("d")) -
     Number(pressedKeys.has("ArrowLeft") || pressedKeys.has("a"));
-  const vertical =
-    Number(pressedKeys.has("ArrowDown") || pressedKeys.has("s")) -
-    Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w"));
-  const movementLength = Math.hypot(horizontal, vertical) || 1;
-  const targetVelocityX = (horizontal / movementLength) * player.maxSpeed;
-  const targetVelocityY = (vertical / movementLength) * player.maxSpeed;
-  const velocityDifferenceX = targetVelocityX - player.velocityX;
-  const velocityDifferenceY = targetVelocityY - player.velocityY;
-  const velocityDifference = Math.hypot(velocityDifferenceX, velocityDifferenceY);
-  const maxVelocityChange = (horizontal || vertical ? player.acceleration : player.braking) * deltaSeconds;
+  const centerX = player.x + player.size / 2;
+  const centerY = player.y + player.size / 2;
+  const surfaceBeforeMove = getNearestTrackPosition(centerX, centerY);
+  const onTrack = surfaceBeforeMove.distance <= 34;
+  const speedLimit = onTrack ? player.maxSpeed : player.maxSpeed * 0.42;
+  let forwardSpeed = race.finished ? 0 : player.forwardSpeed;
+  let lateralSpeed = race.finished ? 0 : player.lateralSpeed;
 
-  if (velocityDifference <= maxVelocityChange) {
-    player.velocityX = targetVelocityX;
-    player.velocityY = targetVelocityY;
-  } else {
-    player.velocityX += (velocityDifferenceX / velocityDifference) * maxVelocityChange;
-    player.velocityY += (velocityDifferenceY / velocityDifference) * maxVelocityChange;
+  if (!race.finished) {
+    if (throttle > 0) {
+      forwardSpeed += player.acceleration * (onTrack ? 1 : 0.48) * deltaSeconds;
+    } else if (throttle < 0 && forwardSpeed > 0) {
+      forwardSpeed = Math.max(0, forwardSpeed - player.braking * deltaSeconds);
+    } else if (throttle < 0) {
+      forwardSpeed -= player.reverseAcceleration * deltaSeconds;
+    } else {
+      forwardSpeed *= Math.exp(-(onTrack ? 0.72 : 2.1) * deltaSeconds);
+    }
   }
 
-  if (horizontal || vertical) {
-    const targetAngle = Math.atan2(vertical, horizontal) + Math.PI / 2;
-    const angleDifference = Math.atan2(
-      Math.sin(targetAngle - player.angle),
-      Math.cos(targetAngle - player.angle),
-    );
-    const maxTurn = player.turnRate * deltaSeconds;
-    player.angle += Math.max(-maxTurn, Math.min(maxTurn, angleDifference));
+  forwardSpeed = Math.max(-player.maxReverseSpeed, Math.min(speedLimit, forwardSpeed));
+  lateralSpeed *= Math.exp(-(onTrack ? player.roadGrip : player.grassGrip) * deltaSeconds);
+
+  if (!race.finished && steering) {
+    const speedRatio = Math.min(1, Math.abs(forwardSpeed) / player.maxSpeed);
+    const direction = Math.sign(forwardSpeed || (throttle < 0 ? -1 : 1));
+    player.angle +=
+      steering *
+      player.steeringRate *
+      (0.18 + speedRatio * 0.82) *
+      direction *
+      deltaSeconds;
   }
 
-  const speedRatio = Math.min(1, Math.hypot(player.velocityX, player.velocityY) / player.maxSpeed);
+  const forwardX = Math.sin(player.angle);
+  const forwardY = -Math.cos(player.angle);
+  const rightX = Math.cos(player.angle);
+  const rightY = Math.sin(player.angle);
+  player.velocityX = forwardX * forwardSpeed + rightX * lateralSpeed;
+  player.velocityY = forwardY * forwardSpeed + rightY * lateralSpeed;
+  player.x += player.velocityX * deltaSeconds;
+  player.y += player.velocityY * deltaSeconds;
+
+  const maxX = canvas.width - player.size;
+  const maxY = canvas.height - player.size;
+  const hitArenaEdge =
+    player.x < 0 || player.x > maxX || player.y < 0 || player.y > maxY;
+  player.x = Math.max(0, Math.min(maxX, player.x));
+  player.y = Math.max(0, Math.min(maxY, player.y));
+  if (hitArenaEdge) {
+    forwardSpeed = 0;
+    lateralSpeed = 0;
+    player.velocityX = 0;
+    player.velocityY = 0;
+  }
+
+  player.forwardSpeed = forwardSpeed;
+  player.lateralSpeed = lateralSpeed;
+  const speedRatio = Math.min(
+    1,
+    Math.hypot(forwardSpeed, lateralSpeed) / player.maxSpeed,
+  );
   player.walkAmount += (speedRatio - player.walkAmount) * Math.min(1, deltaSeconds * 8);
   if (speedRatio > 0.02) {
     player.walkCycle += deltaSeconds * (4 + speedRatio * 8);
   }
 
-  player.x += player.velocityX * deltaSeconds;
-  player.y += player.velocityY * deltaSeconds;
-  player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
-  player.y = Math.max(0, Math.min(canvas.height - player.size, player.y));
-  if (player.x === 0 || player.x === canvas.width - player.size) {
-    player.velocityX = 0;
+  const newCenterX = player.x + player.size / 2;
+  const newCenterY = player.y + player.size / 2;
+  const surfaceAfterMove = getNearestTrackPosition(newCenterX, newCenterY);
+  const crossedStartLine =
+    race.previousX >= finishLine.x &&
+    newCenterX < finishLine.x &&
+    Math.abs(newCenterY - finishLine.y) <= finishLine.halfWidth &&
+    surfaceAfterMove.distance <= 38 &&
+    forwardSpeed > 0;
+
+  if (crossedStartLine) {
+    if (race.startedAt === null) {
+      race.startedAt = timestamp;
+      race.lapStartedAt = timestamp;
+      race.currentLap = 1;
+    } else if (race.currentLap >= race.totalLaps) {
+      race.finishTime = timestamp - race.startedAt;
+      race.finished = true;
+      player.forwardSpeed = 0;
+      player.lateralSpeed = 0;
+      player.velocityX = 0;
+      player.velocityY = 0;
+    } else {
+      race.currentLap += 1;
+      race.lapStartedAt = timestamp;
+    }
   }
-  if (player.y === 0 || player.y === canvas.height - player.size) {
-    player.velocityY = 0;
-  }
+  race.previousX = newCenterX;
 
   rivals.forEach((rival) => {
     rival.distance = (rival.distance + rival.speed * deltaSeconds) % trackLength;
@@ -258,6 +370,8 @@ function update(deltaSeconds) {
     rival.y = position.y - rival.size / 2;
     rival.angle = position.angle;
   });
+
+  updateRaceHud(timestamp, surfaceAfterMove.distance <= 34);
 }
 
 function drawTree(x, y, scale = 1) {
@@ -581,7 +695,7 @@ function gameLoop(timestamp) {
   const deltaSeconds = Math.min((timestamp - previousFrameTime) / 1000, 0.05);
   previousFrameTime = timestamp;
 
-  update(deltaSeconds);
+  update(deltaSeconds, timestamp);
   draw();
   window.requestAnimationFrame(gameLoop);
 }
