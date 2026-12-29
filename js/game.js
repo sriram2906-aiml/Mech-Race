@@ -769,6 +769,24 @@ function resolveArenaCollisions() {
     }
   }
 
+  bodies.forEach((body) => {
+    const boundedX = Math.max(0, Math.min(canvas.width - body.size, body.x));
+    const boundedY = Math.max(0, Math.min(canvas.height - body.size, body.y));
+    const hitHorizontalEdge = boundedX !== body.x;
+    const hitVerticalEdge = boundedY !== body.y;
+    if (hitHorizontalEdge || hitVerticalEdge) {
+      body.x = boundedX;
+      body.y = boundedY;
+      if (hitHorizontalEdge) {
+        body.velocityX = 0;
+      }
+      if (hitVerticalEdge) {
+        body.velocityY = 0;
+      }
+      syncBodySpeeds(body);
+    }
+  });
+
   rivals.forEach((rival) => {
     const centerX = rival.x + rival.size / 2;
     const centerY = rival.y + rival.size / 2;
