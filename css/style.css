@@ -261,7 +261,7 @@ h1 {
 
 .game__hud {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 8px;
   padding: 12px 16px;
@@ -288,6 +288,19 @@ h1 {
   font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.game__stat--drive[data-state="accelerate"] output,
+.game__stat--drive[data-state="boost"] output {
+  color: #8df0a3;
+}
+
+.game__stat--drive[data-state="brake"] output {
+  color: #ff7468;
+}
+
+.game__stat--drive[data-state="reverse"] output {
+  color: #ffd27a;
 }
 
 .game__stat small {

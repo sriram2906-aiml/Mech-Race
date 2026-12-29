@@ -23,6 +23,7 @@ const hud = {
   lapProgress: document.querySelector("#lap-progress"),
   lapProgressFill: document.querySelector("#lap-progress span"),
   lapProgressReadout: document.querySelector("#lap-progress-readout"),
+  drive: document.querySelector("#drive-state"),
   checkpoints: [
     document.querySelector("#checkpoint-1"),
     document.querySelector("#checkpoint-2"),
@@ -53,6 +54,9 @@ const player = {
   boostAccelerationMultiplier: 1.8,
   overheated: false,
   boosting: false,
+  isBraking: false,
+  isAccelerating: false,
+  driveState: "idle",
   hazardCooldown: 0,
   forwardSpeed: 0,
   lateralSpeed: 0,
@@ -448,6 +452,8 @@ function initializeRivals() {
     rival.boostAccelerationMultiplier = 1.6;
     rival.overheated = false;
     rival.boosting = false;
+    rival.isBraking = false;
+    rival.isAccelerating = false;
     rival.walkAmount = 0;
     rival.started = false;
     rival.finished = false;
@@ -560,6 +566,9 @@ function resetRace(totalLaps) {
   player.heat = 0;
   player.overheated = false;
   player.boosting = false;
+  player.isBraking = false;
+  player.isAccelerating = false;
+  player.driveState = "idle";
   player.hazardCooldown = 0;
   player.walkAmount = 0;
   player.walkCycle = 0;
@@ -801,6 +810,8 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
   hud.heatMeter.parentElement.classList.toggle("is-hot", player.heat >= 75);
   hud.heatMeter.parentElement.classList.toggle("is-boosting", player.boosting);
   hud.heatMeter.parentElement.classList.toggle("is-overheated", player.overheated);
+  hud.drive.textContent = player.driveState.toUpperCase();
+  hud.drive.parentElement.dataset.state = player.driveState;
   hud.boost.textContent = player.overheated
     ? "LOCKED"
     : player.boosting

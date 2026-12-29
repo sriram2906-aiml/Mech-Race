@@ -46,7 +46,7 @@
             <h2>Driving instructions</h2>
             <ul>
               <li><kbd>↑</kbd> / <kbd>W</kbd> accelerate; cross the start line to launch.</li>
-              <li><kbd>↓</kbd> / <kbd>S</kbd> brake or reverse; <kbd>←</kbd> / <kbd>A</kbd> and <kbd>→</kbd> / <kbd>D</kbd> steer.</li>
+              <li><kbd>↓</kbd> / <kbd>S</kbd> brakes; hold through a stop to reverse. Brake takes priority if both pedals are held. <kbd>←</kbd> / <kbd>A</kbd> and <kbd>→</kbd> / <kbd>D</kbd> steer.</li>
               <li><kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>W</kbd> boosts. Release Shift to cool the reactor.</li>
               <li>Weave through the four staggered pylons on the upper-straight slalom.</li>
               <li>Stay on asphalt for better grip. After overheating, cool below 30% and release Shift to unlock boost.</li>
@@ -88,6 +88,10 @@
         <div class="game__stat">
           <span>Speed</span>
           <output><span id="speed-readout">0</span><small> km/h</small></output>
+        </div>
+        <div class="game__stat game__stat--drive" data-state="idle">
+          <span>Drive mode</span>
+          <output id="drive-state">IDLE</output>
         </div>
         <div class="game__stat">
           <span>Race time</span>
