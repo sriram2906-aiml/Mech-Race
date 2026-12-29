@@ -881,21 +881,21 @@ function showRaceResults() {
       ? "CHECKERED FLAG · FIRST PLACE"
       : playerLost
         ? "LAST PLACE · RACE FAILED"
-      : "CHECKERED FLAG";
+        : "CHECKERED FLAG";
   hud.resultsTitle.textContent = tutorialRun
     ? "CIRCUIT CLEARED"
     : playerWon
       ? "VICTORY"
       : playerLost
         ? "GAME OVER"
-      : "RACE COMPLETE";
+        : "RACE COMPLETE";
   hud.resultsMessage.textContent = tutorialRun
     ? "You completed the beginner lap. Ready to take on the full three-lap race?"
     : playerWon
       ? "You took first place on Circuit 01. The arena is yours."
       : playerLost
         ? "The rivals claimed the podium. Reset and race again to fight for a place."
-      : `You finished ${hud.position.textContent} on Circuit 01. Take another run and chase the podium.`;
+        : `You finished ${hud.position.textContent} on Circuit 01. Take another run and chase the podium.`;
   hud.resultsPosition.textContent = hud.position.textContent;
   hud.resultsTime.textContent = formatRaceTime(race.finishTime);
   hud.resultsLaps.textContent = `${race.totalLaps} ${race.totalLaps === 1 ? "lap" : "laps"}`;
