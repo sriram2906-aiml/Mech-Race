@@ -2080,11 +2080,126 @@ function drawCircuit(timestamp) {
   context.fillRect(pitBuilding.x + 13, pitBuilding.y + 35, 3, 3);
 }
 
-function drawMech(mech, walkAmount = mech.walkAmount || 0) {
+function drawBoostFlames(timestamp, speedRatio) {
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  context.shadowColor = "#ff762f";
+  context.shadowBlur = 12;
+
+  [-1, 1].forEach((side) => {
+    const nozzleX = side * 4;
+    const flicker = Math.sin(timestamp * 0.045 + side * 1.8);
+    const flameLength = 15 + speedRatio * 8 + flicker * 2.5;
+    const tipX = nozzleX + flicker * 1.8;
+    const outerFlame = context.createLinearGradient(0, 10, 0, flameLength);
+    outerFlame.addColorStop(0, "#fff5b0");
+    outerFlame.addColorStop(0.24, "#ffd253");
+    outerFlame.addColorStop(0.68, "#ff7d32");
+    outerFlame.addColorStop(1, "rgb(255 65 28 / 0%)");
+    context.fillStyle = outerFlame;
+    context.beginPath();
+    context.moveTo(nozzleX - 2, 10);
+    context.quadraticCurveTo(nozzleX - 4.5, 16, tipX, flameLength);
+    context.quadraticCurveTo(nozzleX + 4.5, 16, nozzleX + 2, 10);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = "#fff7cf";
+    context.beginPath();
+    context.moveTo(nozzleX - 1, 11);
+    context.quadraticCurveTo(nozzleX - 1.7, 14, tipX, flameLength * 0.67);
+    context.quadraticCurveTo(nozzleX + 1.7, 14, nozzleX + 1, 11);
+    context.closePath();
+    context.fill();
+
+    const sparkPhase = (timestamp * 0.009 + side * 0.37) % 1;
+    context.globalAlpha = 1 - sparkPhase;
+    context.fillStyle = "#fff1a1";
+    context.beginPath();
+    context.arc(
+      tipX + Math.sin(timestamp * 0.018 + side) * 2,
+      flameLength + sparkPhase * 3,
+      0.8 + (1 - sparkPhase) * 0.7,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+    context.globalAlpha = 1;
+  });
+
+  context.restore();
+}
+
+function drawReactorHeat(mech, timestamp, heatRatio) {
+  if (heatRatio < 0.62) {
+    return;
+  }
+
+  const overheat = mech.overheated;
+  const pulse = 0.72 + (Math.sin(timestamp * 0.014) + 1) * 0.14;
+  const heat = Math.max(0, Math.min(1, (heatRatio - 0.62) / 0.38));
+  const color = overheat ? "#ff5147" : "#ff9d4d";
+  context.save();
+  context.globalAlpha = (0.18 + heat * 0.25) * pulse;
+  context.strokeStyle = color;
+  context.lineWidth = overheat ? 1.8 : 1.2;
+  context.shadowColor = color;
+  context.shadowBlur = overheat ? 12 : 7;
+  context.beginPath();
+  context.ellipse(0, 1, 13 + pulse, 17 + pulse, 0, 0, Math.PI * 2);
+  context.stroke();
+
+  [-1, 1].forEach((side) => {
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(side * 6, 10, 1.4 + pulse * 0.5, 0, Math.PI * 2);
+    context.fill();
+  });
+
+  if (overheat) {
+    context.globalAlpha = 0.65 + pulse * 0.25;
+    context.fillStyle = "#e9433c";
+    context.beginPath();
+    context.moveTo(0, -30);
+    context.lineTo(4, -23);
+    context.lineTo(-4, -23);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#fff4df";
+    context.fillRect(-0.7, -27, 1.4, 2.1);
+    context.fillRect(-0.7, -24.4, 1.4, 1);
+  }
+  context.restore();
+}
+
+function drawOverheatVents(timestamp) {
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  for (let index = 0; index < 4; index += 1) {
+    const phase = (timestamp * 0.0011 + index * 0.29) % 1;
+    const side = index % 2 === 0 ? -1 : 1;
+    const drift = Math.sin(timestamp * 0.005 + index * 1.7) * (1 + phase * 2);
+    context.globalAlpha = (1 - phase) * 0.72;
+    context.fillStyle = index % 2 === 0 ? "#ff6d4e" : "#ffd18a";
+    context.beginPath();
+    context.arc(
+      side * (5 + phase * 2) + drift,
+      12 + phase * 9,
+      0.8 + phase * 1.3,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawMech(mech, walkAmount = mech.walkAmount || 0, timestamp = 0) {
   const centerX = mech.x + mech.size / 2;
   const centerY = mech.y + mech.size / 2;
   const gait = Math.max(0, Math.min(1, walkAmount));
   const speedRatio = Math.min(1, Math.abs(mech.forwardSpeed || 0) / (mech.maxSpeed || 1));
+  const heatRatio = Math.max(0, Math.min(1, (mech.heat || 0) / (mech.maxHeat || 100)));
   const bodyBob = Math.abs(Math.sin(mech.walkCycle * 2)) * 1.2 * gait;
   const bodyDriveOffset = mech.isBraking
     ? speedRatio * 0.8
@@ -2104,24 +2219,9 @@ function drawMech(mech, walkAmount = mech.walkAmount || 0) {
   context.ellipse(2, 8, 17, 11, 0, 0, Math.PI * 2);
   context.fill();
 
+  drawReactorHeat(mech, timestamp, heatRatio);
   if (mech.boosting) {
-    const flameLength = 16 + Math.sin(mech.walkCycle * 3) * 2;
-    context.save();
-    context.shadowColor = "#ff8b45";
-    context.shadowBlur = 10;
-    context.fillStyle = "#ff9d4d";
-    [-1, 1].forEach((side) => {
-      context.beginPath();
-      context.moveTo(side * 6, 9);
-      context.lineTo(side * 3, flameLength);
-      context.lineTo(0, 10);
-      context.closePath();
-      context.fill();
-    });
-    context.fillStyle = "#fff0a8";
-    context.fillRect(-5, 11, 2, 5);
-    context.fillRect(3, 11, 2, 5);
-    context.restore();
+    drawBoostFlames(timestamp, speedRatio);
   }
 
   context.lineCap = "round";
@@ -2310,13 +2410,17 @@ function drawMech(mech, walkAmount = mech.walkAmount || 0) {
     context.restore();
   }
 
+  if (mech.overheated) {
+    drawOverheatVents(timestamp);
+  }
+
   context.restore();
   context.restore();
 }
 
-function drawMechs() {
-  rivals.forEach((rival) => drawMech(rival, rival.walkAmount));
-  drawMech(player, player.walkAmount);
+function drawMechs(timestamp) {
+  rivals.forEach((rival) => drawMech(rival, rival.walkAmount, timestamp));
+  drawMech(player, player.walkAmount, timestamp);
 }
 
 function drawMovingObstacles() {
@@ -2382,7 +2486,7 @@ function draw(timestamp) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   drawCircuit(timestamp);
   drawMovingObstacles();
-  drawMechs();
+  drawMechs(timestamp);
 }
 
 let previousFrameTime = 0;
