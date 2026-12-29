@@ -375,7 +375,7 @@ function getRivalAvoidanceOffset(progress, lookAhead) {
       nearestObstacle = obstacle;
     }
   });
-  return nearestObstacle ? -Math.sign(nearestObstacle.lateralOffset) * 24 : 0;
+  return nearestObstacle ? -Math.sign(nearestObstacle.lateralOffset) * 12 : 0;
 }
 
 function isTrackHazardActive(hazard, timestamp) {
