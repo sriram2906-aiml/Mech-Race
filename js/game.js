@@ -146,6 +146,17 @@ const arenaTrees = [
   { x: 26, y: 175, scale: 0.8 },
 ];
 const grandstand = { x: 247, y: 13, width: 146, height: 24 };
+const arenaStands = [
+  { x: 17, y: 52, width: 96, height: 22 },
+  { x: 512, y: 72, width: 88, height: 22 },
+];
+const arenaLightTowers = [
+  { x: 43, y: 133, color: "#78f5e7" },
+  { x: 596, y: 128, color: "#f6c76f" },
+  { x: 599, y: 344, color: "#78f5e7" },
+  { x: 43, y: 344, color: "#f6c76f" },
+];
+const raceControlBoard = { x: 446, y: 16, width: 168, height: 39 };
 const pitBuilding = { x: 5, y: 177, width: 29, height: 46 };
 const treeColliders = arenaTrees.map(({ x, y, scale }) => ({
   x,
@@ -1135,25 +1146,147 @@ function drawTree(x, y, scale = 1) {
 }
 
 function drawStand(x, y, width, height) {
-  context.fillStyle = "#182b27";
+  context.fillStyle = "rgb(0 0 0 / 32%)";
+  context.fillRect(x + 4, y + height - 1, width - 8, 5);
+  context.fillStyle = "#111f22";
   context.fillRect(x, y, width, height);
+  context.fillStyle = "#25383a";
+  context.fillRect(x - 3, y - 4, width + 6, 5);
+  context.fillStyle = "#8df0a3";
+  context.fillRect(x - 3, y - 4, width + 6, 1);
   context.fillStyle = "#a9b5a4";
   context.fillRect(x, y, width, 3);
+  const seatCount = Math.floor((width - 12) / 7);
   for (let row = 0; row < 2; row += 1) {
-    for (let seat = 0; seat < 12; seat += 1) {
-      context.fillStyle = (seat + row) % 3 === 0 ? "#ee6e60" : "#c5d1bd";
-      context.fillRect(x + 6 + seat * 8, y + 6 + row * 6, 4, 3);
+    for (let seat = 0; seat < seatCount; seat += 1) {
+      const colorIndex = (seat + row) % 4;
+      context.fillStyle = colorIndex === 0 ? "#ee6e60" : colorIndex === 1 ? "#83e6dc" : "#c5d1bd";
+      context.fillRect(x + 6 + seat * 7, y + 6 + row * 6, 4, 3);
     }
   }
+  context.fillStyle = "#71827e";
+  context.fillRect(x + 5, y + height - 2, 2, 7);
+  context.fillRect(x + width - 7, y + height - 2, 2, 7);
 }
 
-function drawCircuit() {
-  context.fillStyle = "#183a29";
+function drawArenaLight(tower, timestamp) {
+  const pulse = 0.8 + (Math.sin(timestamp / 380 + tower.x) + 1) * 0.1;
+  const headY = tower.y - 20;
+  context.save();
+  context.globalAlpha = 0.12 * pulse;
+  context.fillStyle = tower.color;
+  context.beginPath();
+  context.moveTo(tower.x - 3, headY);
+  context.lineTo(tower.x - 31, tower.y + 13);
+  context.lineTo(tower.x + 31, tower.y + 13);
+  context.lineTo(tower.x + 3, headY);
+  context.closePath();
+  context.fill();
+  context.restore();
+
+  context.strokeStyle = "#52676a";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(tower.x, tower.y);
+  context.lineTo(tower.x, headY);
+  context.moveTo(tower.x - 10, headY);
+  context.lineTo(tower.x + 10, headY);
+  context.stroke();
+  context.fillStyle = "#26383d";
+  context.fillRect(tower.x - 6, tower.y - 2, 12, 4);
+
+  context.save();
+  context.shadowColor = tower.color;
+  context.shadowBlur = 12 * pulse;
+  context.fillStyle = tower.color;
+  [-7, 0, 7].forEach((offset) => {
+    context.beginPath();
+    context.arc(tower.x + offset, headY, 2, 0, Math.PI * 2);
+    context.fill();
+  });
+  context.restore();
+}
+
+function drawRaceControlBoard() {
+  const { x, y, width, height } = raceControlBoard;
+  context.fillStyle = "#101d25";
+  context.fillRect(x, y, width, height);
+  context.strokeStyle = "#58d8d1";
+  context.lineWidth = 1;
+  context.strokeRect(x, y, width, height);
+  context.fillStyle = "#58d8d1";
+  context.fillRect(x + 5, y + 5, 2, height - 10);
+  context.textAlign = "left";
+  context.textBaseline = "alphabetic";
+  context.font = "700 7px system-ui, sans-serif";
+  context.fillText("CIRCUIT CONTROL  //  LIVE", x + 12, y + 11);
+
+  const lapLabel = race.currentLap
+    ? `${String(race.currentLap).padStart(2, "0")} / ${String(race.totalLaps).padStart(2, "0")}`
+    : `-- / ${String(race.totalLaps).padStart(2, "0")}`;
+  context.fillStyle = "#f3f5e9";
+  context.font = "700 10px system-ui, sans-serif";
+  context.fillText(`LAP ${lapLabel}`, x + 12, y + 25);
+  context.fillStyle = "#a7b9b0";
+  context.font = "600 7px system-ui, sans-serif";
+  context.fillText(`GATES ${race.checkpointIndex} / ${checkpointDistances.length}`, x + 99, y + 25);
+  context.fillStyle = race.finished ? "#ffd27a" : "#8df0a3";
+  context.fillRect(x + 12, y + height - 5, (width - 24) * (race.finished ? 1 : (race.checkpointIndex / checkpointDistances.length)), 2);
+}
+
+function drawTrackSafetyLights(timestamp) {
+  context.save();
+  context.setLineDash([3, 18]);
+  context.lineDashOffset = -timestamp * 0.014;
+  context.lineWidth = 2;
+  context.strokeStyle = "rgb(83 227 221 / 68%)";
+  traceTrackPath(offsetTrack(trackSamples, 48));
+  context.stroke();
+  context.lineDashOffset = timestamp * 0.014;
+  context.strokeStyle = "rgb(255 203 112 / 54%)";
+  traceTrackPath(offsetTrack(trackSamples, -48));
+  context.stroke();
+  context.restore();
+}
+
+function drawArenaCore(timestamp) {
+  const pulse = 0.72 + (Math.sin(timestamp / 420) + 1) * 0.14;
+  context.save();
+  context.translate(320, 200);
+  context.shadowColor = "#6ef3e3";
+  context.shadowBlur = 13 * pulse;
+  context.strokeStyle = `rgb(110 243 227 / ${0.38 + pulse * 0.25})`;
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.ellipse(0, 0, 43, 20, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.rotate(timestamp / 1800);
+  context.setLineDash([8, 7]);
+  context.lineDashOffset = -timestamp / 40;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.ellipse(0, 0, 31, 12, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
+  context.shadowBlur = 8 * pulse;
+  context.fillStyle = "#8df0a3";
+  context.beginPath();
+  context.arc(0, 0, 3 + pulse, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawCircuit(timestamp) {
+  const fieldGradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  fieldGradient.addColorStop(0, "#183a36");
+  fieldGradient.addColorStop(0.52, "#142d29");
+  fieldGradient.addColorStop(1, "#203a2b");
+  context.fillStyle = fieldGradient;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   context.save();
-  context.globalAlpha = 0.16;
-  context.strokeStyle = "#90bd7e";
+  context.globalAlpha = 0.11;
+  context.strokeStyle = "#80d9ce";
   context.lineWidth = 1;
   for (let x = 14; x < canvas.width; x += 22) {
     context.beginPath();
@@ -1161,11 +1294,23 @@ function drawCircuit() {
     context.lineTo(x + 38, canvas.height);
     context.stroke();
   }
+  context.globalAlpha = 0.18;
+  context.strokeStyle = "#8df0a3";
+  context.setLineDash([2, 12]);
+  for (let y = 16; y < canvas.height; y += 24) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.lineTo(canvas.width, y);
+    context.stroke();
+  }
   context.restore();
 
+  arenaLightTowers.forEach((tower) => drawArenaLight(tower, timestamp));
   arenaTrees.forEach(({ x, y, scale }) => drawTree(x, y, scale));
 
   drawStand(grandstand.x, grandstand.y, grandstand.width, grandstand.height);
+  arenaStands.forEach((stand) => drawStand(stand.x, stand.y, stand.width, stand.height));
+  drawRaceControlBoard();
 
   context.save();
   context.shadowColor = "rgb(0 0 0 / 45%)";
@@ -1187,6 +1332,7 @@ function drawCircuit() {
 
   drawKerb(offsetTrack(trackSamples, 39));
   drawKerb(offsetTrack(trackSamples, -39));
+  drawTrackSafetyLights(timestamp);
 
   context.setLineDash([8, 11]);
   traceTrackPath(trackSamples);
@@ -1204,14 +1350,15 @@ function drawCircuit() {
   context.beginPath();
   context.ellipse(320, 200, 78, 35, 0, 0, Math.PI * 2);
   context.fill();
+  drawArenaCore(timestamp);
 
   context.fillStyle = "#dfe6d3";
-  context.font = "700 10px system-ui, sans-serif";
+  context.font = "700 8px system-ui, sans-serif";
   context.textAlign = "center";
-  context.fillText("CIRCUIT 01", 320, 188);
+  context.fillText("NEON CORE  //  CIRCUIT 01", 320, 184);
   context.fillStyle = "#9eb49c";
-  context.font = "8px system-ui, sans-serif";
-  context.fillText("NIGHT RUN  •  2.4 KM", 320, 204);
+  context.font = "7px system-ui, sans-serif";
+  context.fillText("NIGHT RUN  •  2.4 KM  •  SECTOR 04", 320, 215);
   context.fillStyle = "#8df0a3";
   context.beginPath();
   context.arc(320, 218, 3, 0, Math.PI * 2);
