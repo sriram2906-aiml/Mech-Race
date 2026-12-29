@@ -26,6 +26,9 @@ const hud = {
   drive: document.querySelector("#drive-state"),
   audioToggle: document.querySelector("#audio-toggle"),
   audioStatus: document.querySelector("#audio-status"),
+  empReadout: document.querySelector("#emp-readout"),
+  empMeter: document.querySelector("#emp-meter"),
+  empFill: document.querySelector("#emp-meter span"),
   resultsPanel: document.querySelector("#results-panel"),
   resultsEyebrow: document.querySelector("#results-eyebrow"),
   resultsTitle: document.querySelector("#results-title"),
@@ -68,6 +71,15 @@ const player = {
   isAccelerating: false,
   driveState: "idle",
   hazardCooldown: 0,
+  empCooldown: 0,
+  empPulse: 0,
+  empTargets: 0,
+  empNoticeTime: 0,
+  impactFlash: 0,
+  impactCooldown: 0,
+  impactNormalX: 0,
+  impactNormalY: 0,
+  impactStrength: 0,
   forwardSpeed: 0,
   lateralSpeed: 0,
   velocityX: 0,
@@ -118,6 +130,10 @@ const tutorialSteps = [
   },
 ];
 const finishLine = { x: 320, y: 310, halfWidth: 42 };
+const EMP_RADIUS = 112;
+const EMP_DISABLE_MILLISECONDS = 3200;
+const EMP_PULSE_SECONDS = 0.55;
+const EMP_COOLDOWN_SECONDS = 8;
 
 const trackWaypoints = [
   { x: 180, y: 318 },
@@ -455,10 +471,12 @@ const trackHazards = [
   {
     distance: (finishLineProgress + trackLength * 0.36) % trackLength,
     phase: 0,
+    disabledUntil: 0,
   },
   {
     distance: (finishLineProgress + trackLength * 0.72) % trackLength,
     phase: 3200,
+    disabledUntil: 0,
   },
 ];
 const chicaneProgress = getNearestTrackPosition(268, 82).progress;
@@ -468,24 +486,28 @@ const trackObstacles = [
     lateralOffset: 20,
     radius: 5,
     color: "#ffd27a",
+    disabledUntil: 0,
   },
   {
     distance: (chicaneProgress - 35 + trackLength) % trackLength,
     lateralOffset: -20,
     radius: 5,
     color: "#72e8dc",
+    disabledUntil: 0,
   },
   {
     distance: (chicaneProgress + 35) % trackLength,
     lateralOffset: 20,
     radius: 5,
     color: "#ffd27a",
+    disabledUntil: 0,
   },
   {
     distance: (chicaneProgress + 105) % trackLength,
     lateralOffset: -20,
     radius: 5,
     color: "#72e8dc",
+    disabledUntil: 0,
   },
 ];
 const movingHazards = [
@@ -500,6 +522,7 @@ const movingHazards = [
     mass: 6,
     color: "#ee6b52",
     accent: "#ffd27a",
+    disabledUntil: 0,
   },
   {
     gridDistance: (finishLineProgress + trackLength * 0.63) % trackLength,
@@ -512,6 +535,7 @@ const movingHazards = [
     mass: 6,
     color: "#b968d0",
     accent: "#f3a5ff",
+    disabledUntil: 0,
   },
 ];
 const rivals = [
@@ -686,6 +710,11 @@ function initializeRivals() {
     rival.currentLap = 0;
     rival.checkpointIndex = 0;
     rival.hazardCooldown = 0;
+    rival.impactFlash = 0;
+    rival.impactCooldown = 0;
+    rival.impactNormalX = 0;
+    rival.impactNormalY = 0;
+    rival.impactStrength = 0;
     rival.previousX = position.x;
     rival.previousProgress =
       (rival.distance - finishLineProgress + trackLength) % trackLength;
@@ -705,6 +734,7 @@ function initializeMovingHazards() {
     hazard.velocityX = 0;
     hazard.velocityY = 0;
     hazard.walkCycle = 0;
+    hazard.disabledUntil = 0;
   });
 }
 
@@ -799,8 +829,23 @@ function resetRace(totalLaps) {
   player.isAccelerating = false;
   player.driveState = "idle";
   player.hazardCooldown = 0;
+  player.empCooldown = 0;
+  player.empPulse = 0;
+  player.empTargets = 0;
+  player.empNoticeTime = 0;
+  player.impactFlash = 0;
+  player.impactCooldown = 0;
+  player.impactNormalX = 0;
+  player.impactNormalY = 0;
+  player.impactStrength = 0;
   player.walkAmount = 0;
   player.walkCycle = 0;
+  trackHazards.forEach((hazard) => {
+    hazard.disabledUntil = 0;
+  });
+  trackObstacles.forEach((obstacle) => {
+    obstacle.disabledUntil = 0;
+  });
   race.previousX = player.x + player.size / 2;
   initializeRivals();
   renderRaceBriefing();
