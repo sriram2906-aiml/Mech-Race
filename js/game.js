@@ -355,6 +355,7 @@ function renderTutorial() {
 
 function resetRace(totalLaps) {
   pressedKeys.clear();
+  hud.tutorialPanel.hidden = true;
   race.currentLap = 0;
   race.totalLaps = totalLaps;
   race.startedAt = null;
@@ -417,7 +418,6 @@ function updateTutorial(throttle, speedBeforeControl) {
 hud.tutorialAction.addEventListener("click", () => {
   if (tutorial.active) {
     tutorial.active = false;
-    hud.tutorialPanel.hidden = true;
     resetRace(3);
   } else if (tutorial.completed) {
     tutorial.completed = false;
