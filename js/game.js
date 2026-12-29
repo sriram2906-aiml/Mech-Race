@@ -67,10 +67,11 @@ const player = {
   mass: 1.2,
   maxSpeed: 210,
   maxReverseSpeed: 58,
-  acceleration: 255,
+  acceleration: 220,
   reverseAcceleration: 135,
-  braking: 470,
-  steeringRate: 2.2,
+  braking: 360,
+  steeringRate: 2.1,
+  steeringInput: 0,
   roadGrip: 8,
   grassGrip: 1.7,
   heat: 0,
@@ -845,6 +846,7 @@ function resetRace(totalLaps) {
   player.y = LOGICAL_HEIGHT - 106;
   player.forwardSpeed = 0;
   player.lateralSpeed = 0;
+  player.steeringInput = 0;
   player.velocityX = 0;
   player.velocityY = 0;
   player.angle = -Math.PI / 2;
@@ -1385,7 +1387,7 @@ function shortestAngleDifference(target, current) {
 }
 
 function updateRival(rival, deltaSeconds, timestamp) {
-  if (race.startedAt === null || rival.finished) {
+  if (race.startedAt === null || (race.finished && rival.finished)) {
     updateBoostHeat(rival, false, false, deltaSeconds);
     rival.boosting = false;
     rival.isBraking = false;
@@ -1409,7 +1411,10 @@ function updateRival(rival, deltaSeconds, timestamp) {
   const curveStart = getTrackPosition(rival.distance + 28);
   const curveAhead = getTrackPosition(rival.distance + 92);
   const curveSeverity = Math.abs(shortestAngleDifference(curveAhead.angle, curveStart.angle));
-  const targetSpeed = rival.maxSpeed * (1 - Math.min(0.32, curveSeverity * 0.2));
+  const targetSpeed =
+    rival.maxSpeed *
+    (rival.finished ? 0.42 : 1) *
+    (1 - Math.min(0.32, curveSeverity * 0.2));
 
   const playerPosition = getNearestTrackPosition(
     player.x + player.size / 2,
@@ -1451,30 +1456,28 @@ function updateRival(rival, deltaSeconds, timestamp) {
   const boostSpeedLimit = onTrack
     ? rival.maxSpeed * rival.boostSpeedMultiplier
     : rival.maxSpeed * 0.48;
-  let forwardSpeed = rival.finished ? 0 : rival.forwardSpeed;
-  let lateralSpeed = rival.finished ? 0 : rival.lateralSpeed;
+  let forwardSpeed = rival.forwardSpeed;
+  let lateralSpeed = rival.lateralSpeed;
 
-  if (!rival.finished) {
-    if (throttle > 0) {
-      if (rival.boosting) {
-        forwardSpeed +=
-          rival.acceleration *
-          rival.boostAccelerationMultiplier *
-          (onTrack ? 1 : 0.48) *
-          deltaSeconds;
-      } else if (forwardSpeed < normalSpeedLimit) {
-        forwardSpeed += rival.acceleration * (onTrack ? 1 : 0.48) * deltaSeconds;
-      } else {
-        forwardSpeed = Math.max(
-          normalSpeedLimit,
-          forwardSpeed - (onTrack ? 90 : 260) * deltaSeconds,
-        );
-      }
-    } else if (throttle < 0) {
-      forwardSpeed = Math.max(0, forwardSpeed - rival.braking * deltaSeconds);
+  if (throttle > 0) {
+    if (rival.boosting) {
+      forwardSpeed +=
+        rival.acceleration *
+        rival.boostAccelerationMultiplier *
+        (onTrack ? 1 : 0.48) *
+        deltaSeconds;
+    } else if (forwardSpeed < normalSpeedLimit) {
+      forwardSpeed += rival.acceleration * (onTrack ? 1 : 0.48) * deltaSeconds;
     } else {
-      forwardSpeed *= Math.exp(-(onTrack ? 0.72 : 2.1) * deltaSeconds);
+      forwardSpeed = Math.max(
+        normalSpeedLimit,
+        forwardSpeed - (onTrack ? 90 : 260) * deltaSeconds,
+      );
     }
+  } else if (throttle < 0) {
+    forwardSpeed = Math.max(0, forwardSpeed - rival.braking * deltaSeconds);
+  } else {
+    forwardSpeed *= Math.exp(-(onTrack ? 0.72 : 2.1) * deltaSeconds);
   }
 
   const speedLimit = rival.boosting
@@ -1483,15 +1486,13 @@ function updateRival(rival, deltaSeconds, timestamp) {
   forwardSpeed = Math.max(0, Math.min(speedLimit, forwardSpeed));
   lateralSpeed *= Math.exp(-(onTrack ? rival.roadGrip : rival.grassGrip) * deltaSeconds);
 
-  if (!rival.finished) {
-    const steering = Math.max(-1, Math.min(1, angleError * 1.7));
-    const speedRatio = Math.min(1, forwardSpeed / rival.maxSpeed);
-    rival.angle +=
-      steering *
-      rival.steeringRate *
-      (0.2 + speedRatio * 0.8) *
-      deltaSeconds;
-  }
+  const steering = Math.max(-1, Math.min(1, angleError * 1.7));
+  const speedRatio = Math.min(1, forwardSpeed / rival.maxSpeed);
+  rival.angle +=
+    steering *
+    rival.steeringRate *
+    (0.2 + speedRatio * 0.8) *
+    deltaSeconds;
 
   const forwardX = Math.sin(rival.angle);
   const forwardY = -Math.cos(rival.angle);
@@ -1568,7 +1569,7 @@ function updateRival(rival, deltaSeconds, timestamp) {
     Math.abs(newCenterY - finishLine.y) <= finishLine.halfWidth &&
     newTrackPosition.distance <= 38 &&
     forwardSpeed > 0;
-  if (crossedStartLine) {
+  if (crossedStartLine && !rival.finished) {
     if (!rival.started) {
       rival.started = true;
       rival.currentLap = 1;
@@ -1805,6 +1806,8 @@ function update(deltaSeconds, timestamp) {
   const steering =
     Number(isControlPressed("ArrowRight") || isControlPressed("d")) -
     Number(isControlPressed("ArrowLeft") || isControlPressed("a"));
+  player.steeringInput +=
+    (steering - player.steeringInput) * (1 - Math.exp(-deltaSeconds * 11));
   const centerX = player.x + player.size / 2;
   const centerY = player.y + player.size / 2;
   const surfaceBeforeMove = getNearestTrackPosition(centerX, centerY);
@@ -1817,8 +1820,32 @@ function update(deltaSeconds, timestamp) {
   const boostSpeedLimit = onTrack
     ? player.maxSpeed * player.boostSpeedMultiplier
     : player.maxSpeed * 0.48;
-  let forwardSpeed = race.finished ? 0 : player.forwardSpeed;
-  let lateralSpeed = race.finished ? 0 : player.lateralSpeed;
+  const steeringSpeedRatio = Math.min(
+    1,
+    Math.hypot(player.forwardSpeed, player.lateralSpeed) / player.maxSpeed,
+  );
+  const steeringDirection = Math.sign(
+    player.forwardSpeed || (throttle < 0 ? -1 : 1),
+  );
+  if (!race.finished) {
+    player.angle +=
+      player.steeringInput *
+      player.steeringRate *
+      (0.32 + steeringSpeedRatio * 0.68) *
+      steeringDirection *
+      deltaSeconds;
+  }
+
+  const forwardX = Math.sin(player.angle);
+  const forwardY = -Math.cos(player.angle);
+  const rightX = Math.cos(player.angle);
+  const rightY = Math.sin(player.angle);
+  let forwardSpeed = race.finished
+    ? 0
+    : player.velocityX * forwardX + player.velocityY * forwardY;
+  let lateralSpeed = race.finished
+    ? 0
+    : player.velocityX * rightX + player.velocityY * rightY;
 
   if (!race.finished) {
     if (throttle > 0) {
@@ -1862,21 +1889,6 @@ function update(deltaSeconds, timestamp) {
   forwardSpeed = Math.max(-player.maxReverseSpeed, Math.min(speedLimit, forwardSpeed));
   lateralSpeed *= Math.exp(-(onTrack ? player.roadGrip : player.grassGrip) * deltaSeconds);
 
-  if (!race.finished && steering) {
-    const speedRatio = Math.min(1, Math.abs(forwardSpeed) / player.maxSpeed);
-    const direction = Math.sign(forwardSpeed || (throttle < 0 ? -1 : 1));
-    player.angle +=
-      steering *
-      player.steeringRate *
-      (0.18 + speedRatio * 0.82) *
-      direction *
-      deltaSeconds;
-  }
-
-  const forwardX = Math.sin(player.angle);
-  const forwardY = -Math.cos(player.angle);
-  const rightX = Math.cos(player.angle);
-  const rightY = Math.sin(player.angle);
   player.velocityX = forwardX * forwardSpeed + rightX * lateralSpeed;
   player.velocityY = forwardY * forwardSpeed + rightY * lateralSpeed;
   player.x += player.velocityX * deltaSeconds;
