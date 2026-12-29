@@ -45,6 +45,7 @@ const player = {
   boostAccelerationMultiplier: 1.8,
   overheated: false,
   boosting: false,
+  hazardCooldown: 0,
   forwardSpeed: 0,
   lateralSpeed: 0,
   velocityX: 0,
@@ -392,6 +393,7 @@ function initializeRivals() {
     rival.finished = false;
     rival.currentLap = 0;
     rival.checkpointIndex = 0;
+    rival.hazardCooldown = 0;
     rival.previousX = position.x;
     rival.previousProgress =
       (rival.distance - finishLineProgress + trackLength) % trackLength;
@@ -399,6 +401,41 @@ function initializeRivals() {
 }
 
 initializeRivals();
+
+function initializeMovingHazards() {
+  movingHazards.forEach((hazard) => {
+    hazard.distance = hazard.gridDistance;
+    const position = getTrackPosition(hazard.distance);
+    const lateralOffset = Math.sin(hazard.phase) * hazard.sway;
+    hazard.x = position.x + Math.cos(position.angle) * lateralOffset - hazard.size / 2;
+    hazard.y = position.y + Math.sin(position.angle) * lateralOffset - hazard.size / 2;
+    hazard.angle = position.angle;
+    hazard.velocityX = 0;
+    hazard.velocityY = 0;
+    hazard.walkCycle = 0;
+  });
+}
+
+function updateMovingHazards(deltaSeconds, timestamp) {
+  movingHazards.forEach((hazard) => {
+    const previousX = hazard.x + hazard.size / 2;
+    const previousY = hazard.y + hazard.size / 2;
+    hazard.distance = (hazard.distance + hazard.speed * deltaSeconds) % trackLength;
+    const position = getTrackPosition(hazard.distance);
+    const lateralOffset =
+      Math.sin(timestamp * hazard.swayFrequency + hazard.phase) * hazard.sway;
+    const nextX = position.x + Math.cos(position.angle) * lateralOffset;
+    const nextY = position.y + Math.sin(position.angle) * lateralOffset;
+    hazard.x = nextX - hazard.size / 2;
+    hazard.y = nextY - hazard.size / 2;
+    hazard.angle = position.angle;
+    hazard.velocityX = deltaSeconds > 0 ? (nextX - previousX) / deltaSeconds : 0;
+    hazard.velocityY = deltaSeconds > 0 ? (nextY - previousY) / deltaSeconds : 0;
+    hazard.walkCycle += deltaSeconds * 7;
+  });
+}
+
+initializeMovingHazards();
 
 function renderTutorial() {
   const completed = tutorial.completed;
@@ -695,6 +732,7 @@ function updateRival(rival, deltaSeconds) {
     return;
   }
 
+  rival.hazardCooldown = Math.max(0, rival.hazardCooldown - deltaSeconds);
   const centerX = rival.x + rival.size / 2;
   const centerY = rival.y + rival.size / 2;
   const currentTrackPosition = getNearestTrackPosition(centerX, centerY);
@@ -821,6 +859,20 @@ function updateRival(rival, deltaSeconds) {
   const newCenterY = rival.y + rival.size / 2;
   const newTrackPosition = getNearestTrackPosition(newCenterX, newCenterY);
   rival.distance = newTrackPosition.progress;
+  const activeHazard = getActiveTrackHazard(
+    newTrackPosition.progress,
+    newTrackPosition.distance,
+    performance.now(),
+  );
+  if (activeHazard && rival.hazardCooldown <= 0) {
+    forwardSpeed *= 0.58;
+    lateralSpeed *= 0.4;
+    rival.forwardSpeed = forwardSpeed;
+    rival.lateralSpeed = lateralSpeed;
+    rival.velocityX *= 0.58;
+    rival.velocityY *= 0.58;
+    rival.hazardCooldown = 1.1;
+  }
   const newProgress =
     (newTrackPosition.progress - finishLineProgress + trackLength) % trackLength;
   if (rival.started && !rival.finished) {
@@ -991,7 +1043,7 @@ function resolveMechCollision(first, second) {
 }
 
 function resolveArenaCollisions() {
-  const bodies = [player, ...rivals];
+  const bodies = [player, ...rivals, ...movingHazards];
   for (let pass = 0; pass < 2; pass += 1) {
     bodies.forEach((body) => {
       treeColliders.forEach((tree) => resolveBodyAgainstCircle(body, tree));
