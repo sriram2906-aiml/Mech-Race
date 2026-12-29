@@ -405,8 +405,7 @@ function updateTutorial(throttle, speedBeforeControl) {
   } else if (
     tutorial.step === 2 &&
     throttle < 0 &&
-    speedBeforeControl > 25 &&
-    player.forwardSpeed < speedBeforeControl - 8
+    speedBeforeControl > 25
   ) {
     advanceTutorial();
   } else if (tutorial.step === 3 && player.boosting) {
