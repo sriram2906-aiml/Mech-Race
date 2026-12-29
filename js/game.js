@@ -229,25 +229,25 @@ const trackObstacles = [
   {
     distance: (chicaneProgress - 105 + trackLength) % trackLength,
     lateralOffset: 20,
-    radius: 7,
+    radius: 5,
     color: "#ffd27a",
   },
   {
     distance: (chicaneProgress - 35 + trackLength) % trackLength,
     lateralOffset: -20,
-    radius: 7,
+    radius: 5,
     color: "#72e8dc",
   },
   {
     distance: (chicaneProgress + 35) % trackLength,
     lateralOffset: 20,
-    radius: 7,
+    radius: 5,
     color: "#ffd27a",
   },
   {
     distance: (chicaneProgress + 105) % trackLength,
     lateralOffset: -20,
-    radius: 7,
+    radius: 5,
     color: "#72e8dc",
   },
 ];
