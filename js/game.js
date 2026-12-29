@@ -626,10 +626,13 @@ function getTrackObstaclePosition(obstacle) {
   };
 }
 
-function getRivalAvoidanceOffset(progress, lookAhead) {
+function getRivalAvoidanceOffset(progress, lookAhead, timestamp) {
   let nearestObstacle = null;
   let nearestDistance = lookAhead;
   trackObstacles.forEach((obstacle) => {
+    if (obstacle.disabledUntil > timestamp) {
+      return;
+    }
     const distanceAhead = (obstacle.distance - progress + trackLength) % trackLength;
     if (distanceAhead > 0 && distanceAhead < nearestDistance) {
       nearestDistance = distanceAhead;
@@ -640,7 +643,7 @@ function getRivalAvoidanceOffset(progress, lookAhead) {
 }
 
 function isTrackHazardActive(hazard, timestamp) {
-  return ((timestamp + hazard.phase) % 8000) < 3600;
+  return hazard.disabledUntil <= timestamp && ((timestamp + hazard.phase) % 8000) < 3600;
 }
 
 function getActiveTrackHazard(progress, trackDistance, timestamp) {
@@ -740,6 +743,11 @@ function initializeMovingHazards() {
 
 function updateMovingHazards(deltaSeconds, timestamp) {
   movingHazards.forEach((hazard) => {
+    if (hazard.disabledUntil > timestamp) {
+      hazard.velocityX = 0;
+      hazard.velocityY = 0;
+      return;
+    }
     const previousX = hazard.x + hazard.size / 2;
     const previousY = hazard.y + hazard.size / 2;
     hazard.distance = (hazard.distance + hazard.speed * deltaSeconds) % trackLength;
@@ -848,6 +856,7 @@ function resetRace(totalLaps) {
   });
   race.previousX = player.x + player.size / 2;
   initializeRivals();
+  initializeMovingHazards();
   renderRaceBriefing();
   canvas.focus();
 }
@@ -1219,7 +1228,7 @@ function updateRival(rival, deltaSeconds, timestamp) {
 
   const lookAhead = 34 + Math.max(0, rival.forwardSpeed) * 0.24;
   const target = getTrackPosition(rival.distance + lookAhead);
-  const avoidanceOffset = getRivalAvoidanceOffset(rival.distance, lookAhead + 110);
+  const avoidanceOffset = getRivalAvoidanceOffset(rival.distance, lookAhead + 110, timestamp);
   target.x += Math.cos(target.angle) * avoidanceOffset;
   target.y += Math.sin(target.angle) * avoidanceOffset;
   const desiredAngle = Math.atan2(target.y - centerY, target.x - centerX) + Math.PI / 2;
@@ -1419,9 +1428,21 @@ function syncBodySpeeds(body) {
   body.lateralSpeed = body.velocityX * rightX + body.velocityY * rightY;
 }
 
+function registerImpact(body, normalX, normalY, impactSpeed) {
+  if ((body !== player && !rivals.includes(body)) || impactSpeed < 35 || body.impactCooldown > 0) {
+    return;
+  }
+  body.impactFlash = 0.3;
+  body.impactCooldown = 0.2;
+  body.impactNormalX = normalX;
+  body.impactNormalY = normalY;
+  body.impactStrength = Math.min(1, impactSpeed / 180);
+}
+
 function resolveStaticImpact(body, normalX, normalY) {
   const speedIntoObstacle = body.velocityX * normalX + body.velocityY * normalY;
   if (speedIntoObstacle < 0) {
+    registerImpact(body, normalX, normalY, -speedIntoObstacle);
     body.velocityX -= speedIntoObstacle * 1.18 * normalX;
     body.velocityY -= speedIntoObstacle * 1.18 * normalY;
     syncBodySpeeds(body);
@@ -1522,6 +1543,8 @@ function resolveMechCollision(first, second) {
     (second.velocityX - first.velocityX) * normalX +
     (second.velocityY - first.velocityY) * normalY;
   if (relativeSpeed < 0) {
+    registerImpact(first, -normalX, -normalY, -relativeSpeed);
+    registerImpact(second, normalX, normalY, -relativeSpeed);
     const impulse = -(1.12 * relativeSpeed) / inverseMassSum;
     first.velocityX -= impulse * inverseFirstMass * normalX;
     first.velocityY -= impulse * inverseFirstMass * normalY;
@@ -1532,12 +1555,19 @@ function resolveMechCollision(first, second) {
   }
 }
 
-function resolveArenaCollisions() {
-  const bodies = [player, ...rivals, ...movingHazards];
+function resolveArenaCollisions(timestamp) {
+  const bodies = [
+    player,
+    ...rivals,
+    ...movingHazards.filter((hazard) => hazard.disabledUntil <= timestamp),
+  ];
   for (let pass = 0; pass < 2; pass += 1) {
     bodies.forEach((body) => {
       treeColliders.forEach((tree) => resolveBodyAgainstCircle(body, tree));
       trackObstacles.forEach((obstacle) => {
+        if (obstacle.disabledUntil > timestamp) {
+          return;
+        }
         resolveBodyAgainstCircle(body, {
           ...getTrackObstaclePosition(obstacle),
           radius: obstacle.radius,
@@ -1585,6 +1615,13 @@ function resolveArenaCollisions() {
 
 function update(deltaSeconds, timestamp) {
   player.hazardCooldown = Math.max(0, player.hazardCooldown - deltaSeconds);
+  player.empCooldown = Math.max(0, player.empCooldown - deltaSeconds);
+  player.empPulse = Math.max(0, player.empPulse - deltaSeconds);
+  player.empNoticeTime = Math.max(0, player.empNoticeTime - deltaSeconds);
+  [player, ...rivals].forEach((body) => {
+    body.impactFlash = Math.max(0, body.impactFlash - deltaSeconds);
+    body.impactCooldown = Math.max(0, body.impactCooldown - deltaSeconds);
+  });
   const acceleratePressed =
     pressedKeys.has("ArrowUp") || pressedKeys.has("w");
   const brakePressed =
@@ -1701,7 +1738,7 @@ function update(deltaSeconds, timestamp) {
   if (race.startedAt !== null && !race.finished) {
     updateMovingHazards(deltaSeconds, timestamp);
   }
-  resolveArenaCollisions();
+  resolveArenaCollisions(timestamp);
   forwardSpeed = player.forwardSpeed;
   lateralSpeed = player.lateralSpeed;
 
