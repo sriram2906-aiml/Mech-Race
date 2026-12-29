@@ -274,7 +274,7 @@ function updateRaceHud(timestamp, onTrack) {
   if (race.finished) {
     hud.status.textContent = `FINISH • ${formatRaceTime(race.finishTime)}`;
   } else if (race.startedAt !== null) {
-    hud.status.textContent = `LAP ${race.currentLap} / ${race.totalLaps} • ${onTrack ? "ON CIRCUIT" : "OFF-TRACK • LOW GRIP"}`;
+    hud.status.textContent = `LAP ${race.currentLap} / ${race.totalLaps} • GATES ${race.checkpointIndex}/${checkpointDistances.length} • ${onTrack ? "ON CIRCUIT" : "OFF-TRACK • LOW GRIP"}`;
   } else {
     hud.status.textContent = "READY • CROSS THE START LINE TO BEGIN";
   }
