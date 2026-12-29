@@ -56,7 +56,7 @@ h1 {
 
 .game__hud {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 8px;
   padding: 12px 16px;
@@ -89,6 +89,39 @@ h1 {
   color: #a7b9b0;
   font-size: 0.7rem;
   font-weight: 500;
+}
+
+.game__heat-meter {
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid rgb(165 222 177 / 18%);
+  border-radius: 999px;
+  background: #15241d;
+}
+
+.game__heat-meter span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #72df91, #f3cf68 72%, #ee6554);
+  transition: width 100ms linear;
+}
+
+.game__heat-meter.is-overheated span {
+  background: #ed594e;
+}
+
+.game__stat--heat output small {
+  color: #8df0a3;
+}
+
+.game__stat--heat.is-boosting output small {
+  color: #ffd27a;
+}
+
+.game__stat--heat.is-overheated output small {
+  color: #ff7468;
 }
 
 .game__race-status {
@@ -126,7 +159,13 @@ h1 {
   color: #8df0a3;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
+  .game__hud {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
   .game__hud {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

@@ -13,7 +13,7 @@
       <header class="game__header">
         <p class="game__eyebrow">MECH ARENA • CIRCUIT 01</p>
         <h1>Neon Mech Circuit</h1>
-        <p class="game__instructions">UP / W accelerate · DOWN / S brake or reverse · LEFT / A and RIGHT / D steer</p>
+        <p class="game__instructions">UP / W accelerate · DOWN / S brake or reverse · LEFT / A and RIGHT / D steer · SHIFT boost</p>
       </header>
       <section class="game__hud" aria-label="Race telemetry">
         <div class="game__stat">
@@ -32,6 +32,19 @@
           <span>Surface</span>
           <output id="surface-readout">GRID</output>
         </div>
+        <div class="game__stat game__stat--heat">
+          <span>Reactor heat</span>
+          <output><span id="heat-readout">0</span><small>% · <span id="boost-state">READY</span></small></output>
+          <div
+            class="game__heat-meter"
+            id="heat-meter"
+            role="progressbar"
+            aria-label="Boost reactor heat"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          ><span></span></div>
+        </div>
       </section>
       <p class="game__race-status" id="race-status" role="status" aria-live="polite">Ready on the grid</p>
       <canvas
@@ -42,7 +55,7 @@
         tabindex="0"
         aria-label="Mech racing circuit. Use the arrow keys or WASD to race."
       ></canvas>
-      <p class="game__hint">Click the arena to focus it <span aria-hidden="true">·</span> Complete three laps to finish</p>
+      <p class="game__hint">Click the arena to focus it <span aria-hidden="true">·</span> Hold SHIFT while accelerating to boost</p>
     </main>
   </body>
 </html>
