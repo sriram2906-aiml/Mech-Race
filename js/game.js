@@ -1,5 +1,20 @@
+const LOGICAL_WIDTH = 640;
+const LOGICAL_HEIGHT = 400;
 const canvas = document.querySelector("#game-canvas");
-const context = canvas.getContext("2d");
+const context = canvas.getContext("2d", { alpha: false });
+let canvasScale = 1;
+function resizeCanvas() {
+  canvasScale = Math.min(window.devicePixelRatio || 1, 2);
+  const backingWidth = Math.round(LOGICAL_WIDTH * canvasScale);
+  const backingHeight = Math.round(LOGICAL_HEIGHT * canvasScale);
+  if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+    canvas.width = backingWidth;
+    canvas.height = backingHeight;
+  }
+  context.setTransform(canvasScale, 0, 0, canvasScale, 0, 0);
+}
+window.addEventListener("resize", resizeCanvas, { passive: true });
+resizeCanvas();
 const hud = {
   lap: document.querySelector("#lap-readout"),
   position: document.querySelector("#position-readout"),
@@ -45,8 +60,8 @@ const hud = {
 };
 
 const player = {
-  x: canvas.width / 2 - 20,
-  y: canvas.height - 106,
+  x: LOGICAL_WIDTH / 2 - 20,
+  y: LOGICAL_HEIGHT - 106,
   size: 40,
   collisionRadius: 20,
   mass: 1.2,
@@ -823,8 +838,8 @@ function resetRace(totalLaps) {
   hud.resultsPanel.classList.remove("is-failure");
   race.checkpointIndex = 0;
   race.previousProgress = 0;
-  player.x = canvas.width / 2 - player.size / 2;
-  player.y = canvas.height - 106;
+  player.x = LOGICAL_WIDTH / 2 - player.size / 2;
+  player.y = LOGICAL_HEIGHT - 106;
   player.forwardSpeed = 0;
   player.lateralSpeed = 0;
   player.velocityX = 0;
@@ -1402,12 +1417,12 @@ function updateRival(rival, deltaSeconds, timestamp) {
 
   if (
     rival.x < 0 ||
-    rival.x > canvas.width - rival.size ||
+    rival.x > LOGICAL_WIDTH - rival.size ||
     rival.y < 0 ||
-    rival.y > canvas.height - rival.size
+    rival.y > LOGICAL_HEIGHT - rival.size
   ) {
-    rival.x = Math.max(0, Math.min(canvas.width - rival.size, rival.x));
-    rival.y = Math.max(0, Math.min(canvas.height - rival.size, rival.y));
+    rival.x = Math.max(0, Math.min(LOGICAL_WIDTH - rival.size, rival.x));
+    rival.y = Math.max(0, Math.min(LOGICAL_HEIGHT - rival.size, rival.y));
     forwardSpeed = 0;
     lateralSpeed = 0;
     rival.velocityX = 0;
@@ -1656,8 +1671,8 @@ function resolveArenaCollisions(timestamp) {
   }
 
   bodies.forEach((body) => {
-    const boundedX = Math.max(0, Math.min(canvas.width - body.size, body.x));
-    const boundedY = Math.max(0, Math.min(canvas.height - body.size, body.y));
+    const boundedX = Math.max(0, Math.min(LOGICAL_WIDTH - body.size, body.x));
+    const boundedY = Math.max(0, Math.min(LOGICAL_HEIGHT - body.size, body.y));
     const hitHorizontalEdge = boundedX !== body.x;
     const hitVerticalEdge = boundedY !== body.y;
     if (hitHorizontalEdge || hitVerticalEdge) {
@@ -1780,8 +1795,8 @@ function update(deltaSeconds, timestamp) {
   player.x += player.velocityX * deltaSeconds;
   player.y += player.velocityY * deltaSeconds;
 
-  const maxX = canvas.width - player.size;
-  const maxY = canvas.height - player.size;
+  const maxX = LOGICAL_WIDTH - player.size;
+  const maxY = LOGICAL_HEIGHT - player.size;
   const hitArenaEdge =
     player.x < 0 || player.x > maxX || player.y < 0 || player.y > maxY;
   player.x = Math.max(0, Math.min(maxX, player.x));
@@ -2130,30 +2145,35 @@ function drawArenaCore(timestamp) {
 }
 
 function drawCircuit(timestamp) {
-  const fieldGradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  const fieldGradient = context.createLinearGradient(
+    0,
+    0,
+    LOGICAL_WIDTH,
+    LOGICAL_HEIGHT,
+  );
   fieldGradient.addColorStop(0, "#183a36");
   fieldGradient.addColorStop(0.52, "#142d29");
   fieldGradient.addColorStop(1, "#203a2b");
   context.fillStyle = fieldGradient;
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   context.save();
   context.globalAlpha = 0.11;
   context.strokeStyle = "#80d9ce";
   context.lineWidth = 1;
-  for (let x = 14; x < canvas.width; x += 22) {
+  for (let x = 14; x < LOGICAL_WIDTH; x += 22) {
     context.beginPath();
     context.moveTo(x, 0);
-    context.lineTo(x + 38, canvas.height);
+    context.lineTo(x + 38, LOGICAL_HEIGHT);
     context.stroke();
   }
   context.globalAlpha = 0.18;
   context.strokeStyle = "#8df0a3";
   context.setLineDash([2, 12]);
-  for (let y = 16; y < canvas.height; y += 24) {
+  for (let y = 16; y < LOGICAL_HEIGHT; y += 24) {
     context.beginPath();
     context.moveTo(0, y);
-    context.lineTo(canvas.width, y);
+    context.lineTo(LOGICAL_WIDTH, y);
     context.stroke();
   }
   context.restore();
@@ -2762,7 +2782,8 @@ function drawMovingObstacles(timestamp) {
 }
 
 function draw(timestamp) {
-  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(canvasScale, 0, 0, canvasScale, 0, 0);
+  context.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
   drawCircuit(timestamp);
   drawMovingObstacles(timestamp);
   drawEmpPulse(timestamp);
