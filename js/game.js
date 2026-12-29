@@ -368,9 +368,13 @@ function update(deltaSeconds, timestamp) {
 
   if (race.startedAt !== null && !race.finished) {
     const nextCheckpoint = checkpointDistances[race.checkpointIndex];
+    const progressChange = raceProgress - race.previousProgress;
     if (
       surfaceAfterMove.distance <= 34 &&
       nextCheckpoint !== undefined &&
+      forwardSpeed > 0 &&
+      progressChange >= 0 &&
+      progressChange < trackLength * 0.1 &&
       race.previousProgress < nextCheckpoint &&
       raceProgress >= nextCheckpoint
     ) {
