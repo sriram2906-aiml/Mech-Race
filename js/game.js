@@ -202,7 +202,7 @@ const finishLineProgress = getNearestTrackPosition(finishLine.x, finishLine.y).p
 const checkpointDistances = [0.25, 0.5, 0.75].map((fraction) => trackLength * fraction);
 const rivals = [
   {
-    distance: (finishLineProgress - 85 + trackLength) % trackLength,
+    gridDistance: (finishLineProgress - 85 + trackLength) % trackLength,
     raceMaxSpeed: 178,
     tutorialMaxSpeed: 142,
     acceleration: 220,
@@ -216,7 +216,7 @@ const rivals = [
     mass: 1,
   },
   {
-    distance: (finishLineProgress - 165 + trackLength) % trackLength,
+    gridDistance: (finishLineProgress - 165 + trackLength) % trackLength,
     raceMaxSpeed: 190,
     tutorialMaxSpeed: 150,
     acceleration: 245,
@@ -301,6 +301,7 @@ function updateBoostHeat(mech, boostRequested, boostHeld, deltaSeconds) {
 
 function initializeRivals() {
   rivals.forEach((rival) => {
+    rival.distance = rival.gridDistance;
     const position = getTrackPosition(rival.distance);
     rival.maxSpeed = tutorial.active ? rival.tutorialMaxSpeed : rival.raceMaxSpeed;
     rival.x = position.x - rival.size / 2;
