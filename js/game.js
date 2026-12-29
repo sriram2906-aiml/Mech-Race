@@ -6,6 +6,10 @@ const hud = {
   time: document.querySelector("#time-readout"),
   surface: document.querySelector("#surface-readout"),
   status: document.querySelector("#race-status"),
+  heat: document.querySelector("#heat-readout"),
+  heatMeter: document.querySelector("#heat-meter"),
+  heatFill: document.querySelector("#heat-meter span"),
+  boost: document.querySelector("#boost-state"),
 };
 
 const player = {
@@ -20,6 +24,15 @@ const player = {
   steeringRate: 2.2,
   roadGrip: 8,
   grassGrip: 1.7,
+  heat: 0,
+  maxHeat: 100,
+  heatPerSecond: 38,
+  coolingPerSecond: 25,
+  overheatReset: 30,
+  boostSpeedMultiplier: 1.42,
+  boostAccelerationMultiplier: 1.8,
+  overheated: false,
+  boosting: false,
   forwardSpeed: 0,
   lateralSpeed: 0,
   velocityX: 0,
@@ -88,6 +101,7 @@ const movementKeys = new Set([
   "a",
   "s",
   "d",
+  "Shift",
 ]);
 
 function sampleClosedTrack(waypoints, stepsPerSegment = 8) {
@@ -270,6 +284,22 @@ function updateRaceHud(timestamp, onTrack) {
   hud.speed.textContent = String(Math.round(Math.max(0, player.forwardSpeed) * (240 / player.maxSpeed)));
   hud.time.textContent = formatRaceTime(elapsed);
   hud.surface.textContent = onTrack ? "ASPHALT" : "GRASS";
+  const heat = Math.round(player.heat);
+  hud.heat.textContent = String(heat);
+  hud.heatMeter.setAttribute("aria-valuenow", String(heat));
+  hud.heatFill.style.width = `${player.heat}%`;
+  hud.heatMeter.classList.toggle("is-hot", player.heat >= 75);
+  hud.heatMeter.classList.toggle("is-overheated", player.overheated);
+  hud.heatMeter.parentElement.classList.toggle("is-hot", player.heat >= 75);
+  hud.heatMeter.parentElement.classList.toggle("is-boosting", player.boosting);
+  hud.heatMeter.parentElement.classList.toggle("is-overheated", player.overheated);
+  hud.boost.textContent = player.overheated
+    ? "LOCKED"
+    : player.boosting
+      ? "BOOST"
+      : player.heat >= 75
+        ? "HOT"
+        : "READY";
 
   if (race.finished) {
     hud.status.textContent = `FINISH • ${formatRaceTime(race.finishTime)}`;
@@ -291,13 +321,49 @@ function update(deltaSeconds, timestamp) {
   const centerY = player.y + player.size / 2;
   const surfaceBeforeMove = getNearestTrackPosition(centerX, centerY);
   const onTrack = surfaceBeforeMove.distance <= 34;
-  const speedLimit = onTrack ? player.maxSpeed : player.maxSpeed * 0.42;
+  const boostHeld = pressedKeys.has("Shift");
+  const boostRequested = boostHeld && throttle > 0 && !race.finished;
+  if (player.overheated) {
+    player.heat = Math.max(0, player.heat - player.coolingPerSecond * deltaSeconds);
+    if (player.heat <= player.overheatReset && !boostHeld) {
+      player.overheated = false;
+    }
+  } else if (boostRequested) {
+    player.heat = Math.min(
+      player.maxHeat,
+      player.heat + player.heatPerSecond * deltaSeconds,
+    );
+    if (player.heat >= player.maxHeat) {
+      player.overheated = true;
+    }
+  } else {
+    player.heat = Math.max(0, player.heat - player.coolingPerSecond * deltaSeconds);
+  }
+  player.boosting = boostRequested && !player.overheated;
+
+  const normalSpeedLimit = onTrack ? player.maxSpeed : player.maxSpeed * 0.42;
+  const boostSpeedLimit = onTrack
+    ? player.maxSpeed * player.boostSpeedMultiplier
+    : player.maxSpeed * 0.48;
   let forwardSpeed = race.finished ? 0 : player.forwardSpeed;
   let lateralSpeed = race.finished ? 0 : player.lateralSpeed;
 
   if (!race.finished) {
     if (throttle > 0) {
-      forwardSpeed += player.acceleration * (onTrack ? 1 : 0.48) * deltaSeconds;
+      if (player.boosting) {
+        forwardSpeed +=
+          player.acceleration *
+          player.boostAccelerationMultiplier *
+          (onTrack ? 1 : 0.48) *
+          deltaSeconds;
+      } else if (forwardSpeed < normalSpeedLimit) {
+        forwardSpeed += player.acceleration * (onTrack ? 1 : 0.48) * deltaSeconds;
+      } else {
+        forwardSpeed = Math.max(
+          normalSpeedLimit,
+          forwardSpeed - (onTrack ? 90 : 260) * deltaSeconds,
+        );
+      }
     } else if (throttle < 0 && forwardSpeed > 0) {
       forwardSpeed = Math.max(0, forwardSpeed - player.braking * deltaSeconds);
     } else if (throttle < 0) {
@@ -307,6 +373,9 @@ function update(deltaSeconds, timestamp) {
     }
   }
 
+  const speedLimit = player.boosting
+    ? boostSpeedLimit
+    : Math.max(normalSpeedLimit, Math.max(0, player.forwardSpeed));
   forwardSpeed = Math.max(-player.maxReverseSpeed, Math.min(speedLimit, forwardSpeed));
   lateralSpeed *= Math.exp(-(onTrack ? player.roadGrip : player.grassGrip) * deltaSeconds);
 
@@ -571,6 +640,26 @@ function drawMech(mech, walkAmount = 1) {
   context.beginPath();
   context.ellipse(2, 8, 17, 11, 0, 0, Math.PI * 2);
   context.fill();
+
+  if (mech.boosting) {
+    const flameLength = 16 + Math.sin(mech.walkCycle * 3) * 2;
+    context.save();
+    context.shadowColor = "#ff8b45";
+    context.shadowBlur = 10;
+    context.fillStyle = "#ff9d4d";
+    [-1, 1].forEach((side) => {
+      context.beginPath();
+      context.moveTo(side * 6, 9);
+      context.lineTo(side * 3, flameLength);
+      context.lineTo(0, 10);
+      context.closePath();
+      context.fill();
+    });
+    context.fillStyle = "#fff0a8";
+    context.fillRect(-5, 11, 2, 5);
+    context.fillRect(3, 11, 2, 5);
+    context.restore();
+  }
 
   context.lineCap = "round";
   context.lineJoin = "round";

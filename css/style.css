@@ -108,8 +108,16 @@ h1 {
   transition: width 100ms linear;
 }
 
+.game__heat-meter.is-hot span {
+  background: linear-gradient(90deg, #f3cf68, #ee6554);
+}
+
 .game__heat-meter.is-overheated span {
   background: #ed594e;
+}
+
+.game__stat--heat.is-hot output small {
+  color: #ffd27a;
 }
 
 .game__stat--heat output small {
