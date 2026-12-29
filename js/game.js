@@ -2,6 +2,7 @@ const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const hud = {
   lap: document.querySelector("#lap-readout"),
+  position: document.querySelector("#position-readout"),
   speed: document.querySelector("#speed-readout"),
   time: document.querySelector("#time-readout"),
   surface: document.querySelector("#surface-readout"),
@@ -356,6 +357,38 @@ function updateRaceHud(timestamp, onTrack) {
       : timestamp - race.startedAt;
 
   hud.lap.textContent = race.currentLap ? `${race.currentLap} / ${race.totalLaps}` : "READY";
+  if (race.startedAt === null) {
+    hud.position.textContent = "GRID";
+  } else {
+    const playerPosition = getNearestTrackPosition(
+      player.x + player.size / 2,
+      player.y + player.size / 2,
+    );
+    const playerProgress =
+      (playerPosition.progress - finishLineProgress + trackLength) % trackLength;
+    const racers = [
+      {
+        distance: race.finished
+          ? race.totalLaps * trackLength
+          : (race.currentLap - 1) * trackLength + playerProgress,
+        player: true,
+      },
+      ...rivals.map((rival) => {
+        const progress =
+          (rival.distance - finishLineProgress + trackLength) % trackLength;
+        return {
+          distance: rival.finished
+            ? race.totalLaps * trackLength
+            : rival.started
+              ? (rival.currentLap - 1) * trackLength + progress
+              : progress - trackLength,
+          player: false,
+        };
+      }),
+    ];
+    racers.sort((first, second) => second.distance - first.distance);
+    hud.position.textContent = `P${racers.findIndex((racer) => racer.player) + 1} / ${racers.length}`;
+  }
   hud.speed.textContent = String(Math.round(Math.max(0, player.forwardSpeed) * (240 / player.maxSpeed)));
   hud.time.textContent = formatRaceTime(elapsed);
   hud.surface.textContent = onTrack ? "ASPHALT" : "GRASS";
@@ -390,6 +423,12 @@ function shortestAngleDifference(target, current) {
 }
 
 function updateRival(rival, deltaSeconds) {
+  if (race.startedAt === null || rival.finished) {
+    updateBoostHeat(rival, false, false, deltaSeconds);
+    rival.boosting = false;
+    return;
+  }
+
   const centerX = rival.x + rival.size / 2;
   const centerY = rival.y + rival.size / 2;
   const currentTrackPosition = getNearestTrackPosition(centerX, centerY);
