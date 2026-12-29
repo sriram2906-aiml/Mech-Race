@@ -843,6 +843,8 @@ function updateRival(rival, deltaSeconds, timestamp) {
   if (race.startedAt === null || rival.finished) {
     updateBoostHeat(rival, false, false, deltaSeconds);
     rival.boosting = false;
+    rival.isBraking = false;
+    rival.isAccelerating = false;
     return;
   }
 
@@ -885,6 +887,8 @@ function updateRival(rival, deltaSeconds, timestamp) {
   } else if (rival.forwardSpeed > targetSpeed + 10) {
     throttle = -1;
   }
+  rival.isAccelerating = throttle > 0;
+  rival.isBraking = throttle < 0 && rival.forwardSpeed > 0;
   const hasClearLine = curveSeverity < 0.3 && Math.abs(angleError) < 0.34;
   const boostRequested =
     !rival.finished &&
@@ -1212,9 +1216,12 @@ function resolveArenaCollisions() {
 
 function update(deltaSeconds, timestamp) {
   player.hazardCooldown = Math.max(0, player.hazardCooldown - deltaSeconds);
-  const throttle =
-    Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w")) -
-    Number(pressedKeys.has("ArrowDown") || pressedKeys.has("s"));
+  const acceleratePressed =
+    pressedKeys.has("ArrowUp") || pressedKeys.has("w");
+  const brakePressed =
+    pressedKeys.has("ArrowDown") || pressedKeys.has("s");
+  const throttle = brakePressed ? -1 : acceleratePressed ? 1 : 0;
+  player.isAccelerating = acceleratePressed && !brakePressed && !race.finished;
   const speedBeforeControl = Math.max(0, player.forwardSpeed);
   const steering =
     Number(pressedKeys.has("ArrowRight") || pressedKeys.has("d")) -
@@ -1243,7 +1250,13 @@ function update(deltaSeconds, timestamp) {
           (onTrack ? 1 : 0.48) *
           deltaSeconds;
       } else if (forwardSpeed < normalSpeedLimit) {
-        forwardSpeed += player.acceleration * (onTrack ? 1 : 0.48) * deltaSeconds;
+        const speedFraction = Math.max(0, forwardSpeed) / normalSpeedLimit;
+        const torqueFactor = 1 - Math.min(0.35, speedFraction * 0.35);
+        forwardSpeed +=
+          player.acceleration *
+          (onTrack ? 1 : 0.48) *
+          torqueFactor *
+          deltaSeconds;
       } else {
         forwardSpeed = Math.max(
           normalSpeedLimit,
@@ -1251,9 +1264,14 @@ function update(deltaSeconds, timestamp) {
         );
       }
     } else if (throttle < 0 && forwardSpeed > 0) {
-      forwardSpeed = Math.max(0, forwardSpeed - player.braking * deltaSeconds);
+      const brakeGrip = onTrack ? 1 : 0.62;
+      forwardSpeed = Math.max(
+        0,
+        forwardSpeed - player.braking * brakeGrip * deltaSeconds,
+      );
     } else if (throttle < 0) {
-      forwardSpeed -= player.reverseAcceleration * deltaSeconds;
+      forwardSpeed -=
+        player.reverseAcceleration * (onTrack ? 1 : 0.72) * deltaSeconds;
     } else {
       forwardSpeed *= Math.exp(-(onTrack ? 0.72 : 2.1) * deltaSeconds);
     }
@@ -1384,6 +1402,22 @@ function update(deltaSeconds, timestamp) {
     }
   }
   updateTutorial(throttle, speedBeforeControl);
+  player.isBraking = brakePressed && forwardSpeed > 0 && !race.finished;
+  if (race.finished) {
+    player.driveState = "finish";
+  } else if (player.isBraking) {
+    player.driveState = "brake";
+  } else if (forwardSpeed < -1) {
+    player.driveState = "reverse";
+  } else if (player.boosting) {
+    player.driveState = "boost";
+  } else if (player.isAccelerating) {
+    player.driveState = "accelerate";
+  } else if (forwardSpeed > 2) {
+    player.driveState = "coast";
+  } else {
+    player.driveState = "idle";
+  }
   race.previousX = newCenterX;
 
   updateRaceHud(
