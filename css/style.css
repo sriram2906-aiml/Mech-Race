@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
-  background: #111827;
-  color: #f9fafb;
+  background: #07130f;
+  color: #f3f8f2;
 }
 
 * {
@@ -15,51 +15,67 @@ body {
   margin: 0;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: clamp(20px, 5vw, 56px);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(21 66 47 / 35%), transparent 58%),
+    linear-gradient(145deg, #07130f, #0b171b 65%, #101521);
 }
 
 .game {
-  width: min(100%, 720px);
+  width: min(100%, 900px);
 }
 
 .game__header {
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .game__eyebrow {
-  margin: 0 0 8px;
-  color: #38bdf8;
+  margin: 0 0 9px;
+  color: #8df0a3;
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.18em;
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(2rem, 6vw, 3rem);
+  font-size: clamp(2.4rem, 7vw, 4rem);
+  letter-spacing: -0.055em;
+  line-height: 1;
 }
 
 .game__instructions,
 .game__hint {
-  color: #cbd5e1;
+  color: #a7b9b0;
+}
+
+.game__instructions {
+  margin: 12px 0 0;
+  font-size: clamp(0.95rem, 2vw, 1.05rem);
 }
 
 .game__canvas {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #334155;
-  border-radius: 12px;
-  background: #0f172a;
+  border: 1px solid rgb(165 222 177 / 23%);
+  border-radius: 18px;
+  background: #10251c;
+  box-shadow: 0 28px 80px rgb(0 0 0 / 42%), 0 0 50px rgb(59 176 100 / 9%);
   outline: none;
 }
 
 .game__canvas:focus-visible {
-  outline: 3px solid #38bdf8;
+  outline: 3px solid #8df0a3;
   outline-offset: 4px;
 }
 
 .game__hint {
-  margin-top: 12px;
+  margin: 14px 0 0;
   font-size: 0.875rem;
+}
+
+.game__hint span {
+  padding: 0 5px;
+  color: #8df0a3;
 }
