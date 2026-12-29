@@ -38,6 +38,8 @@ const race = {
   lapStartedAt: null,
   finishTime: null,
   finished: false,
+  checkpointIndex: 0,
+  previousProgress: 0,
   previousX: player.x + player.size / 2,
 };
 const finishLine = { x: 320, y: 310, halfWidth: 42 };
@@ -122,6 +124,8 @@ const trackSegmentLengths = trackSamples.map((point, index) => {
   return Math.hypot(next.x - point.x, next.y - point.y);
 });
 const trackLength = trackSegmentLengths.reduce((total, length) => total + length, 0);
+const finishLineProgress = getNearestTrackPosition(finishLine.x, finishLine.y).progress;
+const checkpointDistances = [0.25, 0.5, 0.75].map((fraction) => trackLength * fraction);
 const rivals = [
   { distance: 270, speed: 128, walkCycle: 0, color: "#548eb7", accent: "#85e9e1", scale: 0.88, size: 34 },
   { distance: 920, speed: 112, walkCycle: 1.8, color: "#8970b8", accent: "#e3a8ff", scale: 0.88, size: 34 },
@@ -217,6 +221,23 @@ function drawKerb(points) {
   traceTrackPath(points);
   context.stroke();
   context.setLineDash([]);
+}
+
+function drawRaceCheckpoints() {
+  checkpointDistances.forEach((distance, index) => {
+    const position = getTrackPosition(finishLineProgress + distance);
+    context.save();
+    context.translate(position.x, position.y);
+    context.rotate(position.angle);
+    context.setLineDash([6, 5]);
+    context.strokeStyle = index === 1 ? "#ffd27a" : "#8df0a3";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(-30, 0);
+    context.lineTo(30, 0);
+    context.stroke();
+    context.restore();
+  });
 }
 
 window.addEventListener("keydown", (event) => {
@@ -464,6 +485,7 @@ function drawCircuit() {
   context.lineWidth = 2;
   context.stroke();
   context.setLineDash([]);
+  drawRaceCheckpoints();
 
   context.fillStyle = "#23472f";
   context.beginPath();
