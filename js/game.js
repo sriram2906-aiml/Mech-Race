@@ -1,22 +1,44 @@
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
+const hud = {
+  lap: document.querySelector("#lap-readout"),
+  speed: document.querySelector("#speed-readout"),
+  time: document.querySelector("#time-readout"),
+  surface: document.querySelector("#surface-readout"),
+  status: document.querySelector("#race-status"),
+};
 
 const player = {
   x: canvas.width / 2 - 20,
   y: canvas.height - 106,
   size: 40,
-  maxSpeed: 220,
-  acceleration: 900,
-  braking: 1250,
-  turnRate: 8,
+  maxSpeed: 210,
+  maxReverseSpeed: 58,
+  acceleration: 255,
+  reverseAcceleration: 135,
+  braking: 470,
+  steeringRate: 2.2,
+  roadGrip: 8,
+  grassGrip: 1.7,
   velocityX: 0,
   velocityY: 0,
-  angle: 0,
+  angle: -Math.PI / 2,
   walkCycle: 0,
   walkAmount: 0,
   color: "#e56e55",
   accent: "#ffd27a",
 };
+
+const race = {
+  currentLap: 0,
+  totalLaps: 3,
+  startedAt: null,
+  lapStartedAt: null,
+  finishTime: null,
+  finished: false,
+  previousX: player.x + player.size / 2,
+};
+const finishLine = { x: 320, y: 310, halfWidth: 42 };
 
 const trackWaypoints = [
   { x: 180, y: 318 },
@@ -99,8 +121,8 @@ const trackSegmentLengths = trackSamples.map((point, index) => {
 });
 const trackLength = trackSegmentLengths.reduce((total, length) => total + length, 0);
 const rivals = [
-  { distance: 270, speed: 76, walkCycle: 0, color: "#548eb7", accent: "#85e9e1", scale: 0.88, size: 34 },
-  { distance: 920, speed: 62, walkCycle: 1.8, color: "#8970b8", accent: "#e3a8ff", scale: 0.88, size: 34 },
+  { distance: 270, speed: 128, walkCycle: 0, color: "#548eb7", accent: "#85e9e1", scale: 0.88, size: 34 },
+  { distance: 920, speed: 112, walkCycle: 1.8, color: "#8970b8", accent: "#e3a8ff", scale: 0.88, size: 34 },
 ];
 
 function getTrackPosition(distance) {
