@@ -17,6 +17,8 @@ const player = {
   x: canvas.width / 2 - 20,
   y: canvas.height - 106,
   size: 40,
+  collisionRadius: 16,
+  mass: 1.2,
   maxSpeed: 210,
   maxReverseSpeed: 58,
   acceleration: 255,
@@ -109,6 +111,11 @@ const arenaTrees = [
 ];
 const grandstand = { x: 247, y: 13, width: 146, height: 24 };
 const pitBuilding = { x: 5, y: 177, width: 29, height: 46 };
+const treeColliders = arenaTrees.map(({ x, y, scale }) => ({
+  x,
+  y,
+  radius: 10 * scale,
+}));
 
 const pressedKeys = new Set();
 const movementKeys = new Set([
@@ -170,6 +177,8 @@ const rivals = [
     accent: "#85e9e1",
     scale: 0.88,
     size: 34,
+    collisionRadius: 14,
+    mass: 1,
   },
   {
     distance: (finishLineProgress - 165 + trackLength) % trackLength,
@@ -181,6 +190,8 @@ const rivals = [
     accent: "#e3a8ff",
     scale: 0.88,
     size: 34,
+    collisionRadius: 14,
+    mass: 1,
   },
 ];
 
@@ -620,6 +631,155 @@ function updateRival(rival, deltaSeconds) {
   rival.previousX = newCenterX;
 }
 
+function syncBodySpeeds(body) {
+  const forwardX = Math.sin(body.angle);
+  const forwardY = -Math.cos(body.angle);
+  const rightX = Math.cos(body.angle);
+  const rightY = Math.sin(body.angle);
+  body.forwardSpeed = body.velocityX * forwardX + body.velocityY * forwardY;
+  body.lateralSpeed = body.velocityX * rightX + body.velocityY * rightY;
+}
+
+function resolveStaticImpact(body, normalX, normalY) {
+  const speedIntoObstacle = body.velocityX * normalX + body.velocityY * normalY;
+  if (speedIntoObstacle < 0) {
+    body.velocityX -= speedIntoObstacle * 1.18 * normalX;
+    body.velocityY -= speedIntoObstacle * 1.18 * normalY;
+    syncBodySpeeds(body);
+  }
+}
+
+function resolveBodyAgainstCircle(body, obstacle) {
+  const centerX = body.x + body.size / 2;
+  const centerY = body.y + body.size / 2;
+  let deltaX = centerX - obstacle.x;
+  let deltaY = centerY - obstacle.y;
+  let distance = Math.hypot(deltaX, deltaY);
+  const minimumDistance = body.collisionRadius + obstacle.radius;
+  if (distance >= minimumDistance) {
+    return;
+  }
+
+  if (distance < 0.001) {
+    deltaX = 1;
+    deltaY = 0;
+    distance = 1;
+  }
+  const normalX = deltaX / distance;
+  const normalY = deltaY / distance;
+  const overlap = minimumDistance - distance;
+  body.x += normalX * overlap;
+  body.y += normalY * overlap;
+  resolveStaticImpact(body, normalX, normalY);
+}
+
+function resolveBodyAgainstRectangle(body, rectangle) {
+  const centerX = body.x + body.size / 2;
+  const centerY = body.y + body.size / 2;
+  const nearestX = Math.max(rectangle.x, Math.min(rectangle.x + rectangle.width, centerX));
+  const nearestY = Math.max(rectangle.y, Math.min(rectangle.y + rectangle.height, centerY));
+  let deltaX = centerX - nearestX;
+  let deltaY = centerY - nearestY;
+  let distance = Math.hypot(deltaX, deltaY);
+  if (distance >= body.collisionRadius) {
+    return;
+  }
+
+  let overlap;
+  if (distance < 0.001) {
+    const edges = [
+      { distance: centerX - rectangle.x, normalX: -1, normalY: 0 },
+      { distance: rectangle.x + rectangle.width - centerX, normalX: 1, normalY: 0 },
+      { distance: centerY - rectangle.y, normalX: 0, normalY: -1 },
+      { distance: rectangle.y + rectangle.height - centerY, normalX: 0, normalY: 1 },
+    ];
+    const nearestEdge = edges.reduce((closest, edge) =>
+      edge.distance < closest.distance ? edge : closest,
+    );
+    deltaX = nearestEdge.normalX;
+    deltaY = nearestEdge.normalY;
+    overlap = body.collisionRadius + nearestEdge.distance;
+  } else {
+    deltaX /= distance;
+    deltaY /= distance;
+    overlap = body.collisionRadius - distance;
+  }
+
+  body.x += deltaX * overlap;
+  body.y += deltaY * overlap;
+  resolveStaticImpact(body, deltaX, deltaY);
+}
+
+function resolveMechCollision(first, second) {
+  const firstX = first.x + first.size / 2;
+  const firstY = first.y + first.size / 2;
+  const secondX = second.x + second.size / 2;
+  const secondY = second.y + second.size / 2;
+  let deltaX = secondX - firstX;
+  let deltaY = secondY - firstY;
+  let distance = Math.hypot(deltaX, deltaY);
+  const minimumDistance = first.collisionRadius + second.collisionRadius;
+  if (distance >= minimumDistance) {
+    return;
+  }
+
+  if (distance < 0.001) {
+    deltaX = 1;
+    deltaY = 0;
+    distance = 1;
+  }
+  const normalX = deltaX / distance;
+  const normalY = deltaY / distance;
+  const inverseFirstMass = 1 / first.mass;
+  const inverseSecondMass = 1 / second.mass;
+  const inverseMassSum = inverseFirstMass + inverseSecondMass;
+  const overlap = minimumDistance - distance;
+  first.x -= normalX * overlap * (inverseFirstMass / inverseMassSum);
+  first.y -= normalY * overlap * (inverseFirstMass / inverseMassSum);
+  second.x += normalX * overlap * (inverseSecondMass / inverseMassSum);
+  second.y += normalY * overlap * (inverseSecondMass / inverseMassSum);
+
+  const relativeSpeed =
+    (second.velocityX - first.velocityX) * normalX +
+    (second.velocityY - first.velocityY) * normalY;
+  if (relativeSpeed < 0) {
+    const impulse = -(1.12 * relativeSpeed) / inverseMassSum;
+    first.velocityX -= impulse * inverseFirstMass * normalX;
+    first.velocityY -= impulse * inverseFirstMass * normalY;
+    second.velocityX += impulse * inverseSecondMass * normalX;
+    second.velocityY += impulse * inverseSecondMass * normalY;
+    syncBodySpeeds(first);
+    syncBodySpeeds(second);
+  }
+}
+
+function resolveArenaCollisions() {
+  const bodies = [player, ...rivals];
+  for (let pass = 0; pass < 2; pass += 1) {
+    bodies.forEach((body) => {
+      treeColliders.forEach((tree) => resolveBodyAgainstCircle(body, tree));
+      resolveBodyAgainstRectangle(body, grandstand);
+      resolveBodyAgainstRectangle(body, pitBuilding);
+    });
+
+    for (let first = 0; first < bodies.length; first += 1) {
+      for (let second = first + 1; second < bodies.length; second += 1) {
+        resolveMechCollision(bodies[first], bodies[second]);
+      }
+    }
+  }
+
+  rivals.forEach((rival) => {
+    const centerX = rival.x + rival.size / 2;
+    const centerY = rival.y + rival.size / 2;
+    const trackPosition = getNearestTrackPosition(centerX, centerY);
+    rival.distance = trackPosition.progress;
+    rival.previousX = centerX;
+    rival.previousProgress =
+      (trackPosition.progress - finishLineProgress + trackLength) % trackLength;
+  });
+}
+
 function update(deltaSeconds, timestamp) {
   const throttle =
     Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w")) -
@@ -717,6 +877,11 @@ function update(deltaSeconds, timestamp) {
     player.walkCycle += deltaSeconds * (4 + speedRatio * 8);
   }
 
+  rivals.forEach((rival) => updateRival(rival, deltaSeconds));
+  resolveArenaCollisions();
+  forwardSpeed = player.forwardSpeed;
+  lateralSpeed = player.lateralSpeed;
+
   const newCenterX = player.x + player.size / 2;
   const newCenterY = player.y + player.size / 2;
   const surfaceAfterMove = getNearestTrackPosition(newCenterX, newCenterY);
@@ -770,8 +935,6 @@ function update(deltaSeconds, timestamp) {
     }
   }
   race.previousX = newCenterX;
-
-  rivals.forEach((rival) => updateRival(rival, deltaSeconds));
 
   updateRaceHud(timestamp, surfaceAfterMove.distance <= 34);
 }
