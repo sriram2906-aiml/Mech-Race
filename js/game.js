@@ -2,12 +2,21 @@ const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 
 const player = {
-  x: canvas.width / 2 - 15,
-  y: canvas.height - 101,
-  size: 30,
+  x: canvas.width / 2 - 20,
+  y: canvas.height - 106,
+  size: 40,
   speed: 220,
-  angle: -Math.PI / 2,
+  angle: 0,
+  walkCycle: 0,
+  walkAmount: 0,
+  color: "#e56e55",
+  accent: "#ffd27a",
 };
+
+const rivals = [
+  { orbit: -0.75, speed: 0.72, walkCycle: 0, color: "#548eb7", accent: "#85e9e1", scale: 0.88, size: 34 },
+  { orbit: 2.85, speed: 0.58, walkCycle: 1.8, color: "#8970b8", accent: "#e3a8ff", scale: 0.88, size: 34 },
+];
 
 const pressedKeys = new Set();
 const movementKeys = new Set([
@@ -49,14 +58,28 @@ function update(deltaSeconds) {
     Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w"));
   const movementLength = Math.hypot(horizontal, vertical) || 1;
   const distance = (player.speed * deltaSeconds) / movementLength;
+  const isWalking = Boolean(horizontal || vertical);
 
-  if (horizontal || vertical) {
-    player.angle = Math.atan2(vertical, horizontal);
+  if (isWalking) {
+    player.angle = Math.atan2(vertical, horizontal) + Math.PI / 2;
+    player.walkCycle += deltaSeconds * 11;
   }
+  player.walkAmount += ((isWalking ? 1 : 0) - player.walkAmount) * Math.min(1, deltaSeconds * 10);
   player.x += horizontal * distance;
   player.y += vertical * distance;
   player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
   player.y = Math.max(0, Math.min(canvas.height - player.size, player.y));
+
+  rivals.forEach((rival) => {
+    rival.orbit += rival.speed * deltaSeconds;
+    rival.walkCycle += deltaSeconds * 8;
+    rival.x = 320 + Math.cos(rival.orbit) * 211 - rival.size / 2;
+    rival.y = 200 + Math.sin(rival.orbit) * 114 - rival.size / 2;
+    rival.angle = Math.atan2(
+      Math.cos(rival.orbit) * 114,
+      -Math.sin(rival.orbit) * 211,
+    ) + Math.PI / 2;
+  });
 }
 
 function drawTree(x, y, scale = 1) {
@@ -210,61 +233,185 @@ function drawCircuit() {
   context.fillRect(10, 207, 18, 8);
 }
 
-function drawCar() {
-  const centerX = player.x + player.size / 2;
-  const centerY = player.y + player.size / 2;
+function drawMech(mech, walkAmount = 1) {
+  const centerX = mech.x + mech.size / 2;
+  const centerY = mech.y + mech.size / 2;
+  const step = Math.sin(mech.walkCycle) * 4 * walkAmount;
+  const armSwing = Math.sin(mech.walkCycle + Math.PI) * 2.5 * walkAmount;
+
   context.save();
   context.translate(centerX, centerY);
-  context.rotate(player.angle);
+  context.rotate(mech.angle);
+  context.scale(mech.scale || 1, mech.scale || 1);
 
-  context.fillStyle = "rgb(0 0 0 / 40%)";
+  context.fillStyle = "rgb(0 0 0 / 42%)";
   context.beginPath();
-  context.ellipse(1, 4, 17, 10, 0, 0, Math.PI * 2);
+  context.ellipse(2, 8, 17, 11, 0, 0, Math.PI * 2);
   context.fill();
 
-  context.fillStyle = "#141a1a";
-  context.fillRect(-10, -11, 6, 4);
-  context.fillRect(5, -11, 6, 4);
-  context.fillRect(-10, 7, 6, 4);
-  context.fillRect(5, 7, 6, 4);
+  context.lineCap = "round";
+  context.lineJoin = "round";
 
-  context.fillStyle = "#e55e50";
+  [-1, 1].forEach((side) => {
+    const stride = step * side;
+    const hipX = side * 5;
+    const kneeX = hipX + stride * 0.45;
+    const footX = hipX + stride;
+    context.strokeStyle = "#18232a";
+    context.lineWidth = 8;
+    context.beginPath();
+    context.moveTo(hipX, 7);
+    context.lineTo(kneeX, 13);
+    context.lineTo(footX, 18);
+    context.stroke();
+    context.strokeStyle = mech.color;
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(hipX, 8);
+    context.lineTo(kneeX, 13);
+    context.stroke();
+    context.fillStyle = "#a9b8b8";
+    context.beginPath();
+    context.arc(kneeX, 13, 2.3, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#1b252a";
+    context.beginPath();
+    context.moveTo(footX - 4, 17);
+    context.lineTo(footX + 3, 17);
+    context.lineTo(footX + 5, 20);
+    context.lineTo(footX + 4, 22);
+    context.lineTo(footX - 5, 22);
+    context.lineTo(footX - 6, 20);
+    context.closePath();
+    context.fill();
+    context.fillStyle = mech.accent;
+    context.fillRect(footX - 2, 19, 5, 1.5);
+  });
+
+  [-1, 1].forEach((side) => {
+    const swing = armSwing * side;
+    context.strokeStyle = "#202a30";
+    context.lineWidth = 7;
+    context.beginPath();
+    context.moveTo(side * 8, -6);
+    context.lineTo(side * 12 + swing, -1);
+    context.lineTo(side * 11 + swing, 5);
+    context.stroke();
+    context.strokeStyle = mech.color;
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(side * 9, -5);
+    context.lineTo(side * 12 + swing, -1);
+    context.stroke();
+    context.fillStyle = "#a9b8b8";
+    context.beginPath();
+    context.arc(side * 12 + swing, -1, 2.5, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#26333a";
+    context.fillRect(side * 11 + swing - 2, 4, 4, 4);
+    context.fillStyle = mech.accent;
+    context.fillRect(side * 11 + swing - 2, 5, 4, 1.5);
+  });
+
+  context.fillStyle = "#263139";
   context.beginPath();
-  context.moveTo(16, 0);
-  context.lineTo(10, -8);
-  context.quadraticCurveTo(2, -11, -9, -7);
-  context.lineTo(-13, -4);
-  context.lineTo(-13, 4);
-  context.lineTo(-9, 7);
-  context.quadraticCurveTo(2, 11, 10, 8);
+  context.moveTo(-8, -9);
+  context.lineTo(-11, -7);
+  context.lineTo(-13, -3);
+  context.lineTo(-10, 2);
+  context.lineTo(-7, 1);
+  context.lineTo(-6, -6);
   context.closePath();
   context.fill();
-  context.strokeStyle = "#ff9b76";
+  context.beginPath();
+  context.moveTo(8, -9);
+  context.lineTo(11, -7);
+  context.lineTo(13, -3);
+  context.lineTo(10, 2);
+  context.lineTo(7, 1);
+  context.lineTo(6, -6);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = mech.color;
+  context.beginPath();
+  context.moveTo(-7, -10);
+  context.lineTo(7, -10);
+  context.lineTo(9, -6);
+  context.lineTo(8, 5);
+  context.lineTo(5, 9);
+  context.lineTo(-5, 9);
+  context.lineTo(-8, 5);
+  context.lineTo(-9, -6);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "rgb(255 255 255 / 42%)";
   context.lineWidth = 1;
   context.stroke();
 
-  context.fillStyle = "#a8d7ce";
+  context.fillStyle = "rgb(255 255 255 / 20%)";
   context.beginPath();
-  context.moveTo(6, -5);
-  context.lineTo(1, -6);
-  context.lineTo(-5, -5);
-  context.lineTo(-7, 0);
-  context.lineTo(-5, 5);
-  context.lineTo(1, 6);
-  context.lineTo(6, 5);
+  context.moveTo(-6, -8);
+  context.lineTo(-2, -8);
+  context.lineTo(-2, 6);
+  context.lineTo(-6, 5);
   context.closePath();
   context.fill();
 
-  context.fillStyle = "#fff1bd";
-  context.fillRect(11, -5, 2, 3);
-  context.fillRect(11, 2, 2, 3);
+  context.fillStyle = "#26343a";
+  context.fillRect(-4, 7, 8, 4);
+  context.fillStyle = "#b9c9c4";
+  context.beginPath();
+  context.arc(0, 8, 3.2, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = mech.accent;
+  context.beginPath();
+  context.arc(0, 8, 1.7, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#303b42";
+  context.beginPath();
+  context.moveTo(-6, -10);
+  context.lineTo(-7, -14);
+  context.lineTo(-4, -18);
+  context.lineTo(4, -18);
+  context.lineTo(7, -14);
+  context.lineTo(6, -10);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "#9caeaa";
+  context.lineWidth = 1;
+  context.stroke();
+  context.fillStyle = "#a9ece5";
+  context.beginPath();
+  context.moveTo(-4, -15);
+  context.lineTo(4, -15);
+  context.lineTo(5, -12);
+  context.lineTo(-5, -12);
+  context.closePath();
+  context.fill();
+  context.fillStyle = mech.accent;
+  context.fillRect(-1, -18, 2, 2);
+  context.fillStyle = mech.color;
+  context.beginPath();
+  context.moveTo(-3, -18);
+  context.lineTo(-1, -21);
+  context.lineTo(1, -18);
+  context.closePath();
+  context.fill();
+
   context.restore();
+}
+
+function drawMechs() {
+  rivals.forEach((rival) => drawMech(rival));
+  drawMech(player, player.walkAmount);
 }
 
 function draw() {
   context.clearRect(0, 0, canvas.width, canvas.height);
   drawCircuit();
-  drawCar();
+  drawMechs();
 }
 
 let previousFrameTime = 0;
