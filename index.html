@@ -13,7 +13,7 @@
       <header class="game__header">
         <p class="game__eyebrow">MECH ARENA • CIRCUIT 01</p>
         <h1>Neon Mech Circuit</h1>
-        <p class="game__instructions">UP / W accelerate · DOWN / S brake or reverse · LEFT / A and RIGHT / D steer · SHIFT boost</p>
+        <p class="game__instructions">Master Circuit 01, manage reactor heat, and race for the podium.</p>
       </header>
       <section class="game__tutorial" id="tutorial-panel" aria-label="Racing tutorial">
         <div class="game__tutorial-copy">
@@ -31,6 +31,28 @@
           ><span></span></div>
         </div>
         <button class="game__tutorial-button" id="tutorial-action" type="button">Skip tutorial · full race</button>
+      </section>
+      <section class="game__briefing" aria-label="Race objectives and driving instructions">
+        <div class="game__briefing-grid">
+          <div>
+            <h2>Race objectives</h2>
+            <ul>
+              <li id="objective-laps">Complete 1 lap in the beginner tutorial.</li>
+              <li>Pass all 3 checkpoint gates in order on every lap.</li>
+              <li>Finish in 1st place ahead of both rival mechs.</li>
+            </ul>
+          </div>
+          <div>
+            <h2>Driving instructions</h2>
+            <ul>
+              <li><kbd>↑</kbd> / <kbd>W</kbd> accelerate; cross the start line to launch.</li>
+              <li><kbd>↓</kbd> / <kbd>S</kbd> brake or reverse; <kbd>←</kbd> / <kbd>A</kbd> and <kbd>→</kbd> / <kbd>D</kbd> steer.</li>
+              <li><kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>W</kbd> boosts. Release Shift to cool the reactor.</li>
+              <li>Stay on asphalt for better grip; an overheated reactor locks boost until it cools.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="game__objective-status" id="objective-status" role="status" aria-live="polite">Next: cross the checkered start line to begin.</p>
       </section>
       <section class="game__hud" aria-label="Race telemetry">
         <div class="game__stat">

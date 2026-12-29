@@ -123,6 +123,60 @@ h1 {
   background: #203d2c;
 }
 
+.game__briefing {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgb(165 222 177 / 16%);
+  border-radius: 12px;
+  background: rgb(10 25 19 / 82%);
+}
+
+.game__briefing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.game__briefing h2 {
+  margin: 0;
+  color: #8df0a3;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game__briefing ul {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding-left: 1.2rem;
+  color: #c3d2c8;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.game__briefing li::marker {
+  color: #8df0a3;
+}
+
+.game__briefing kbd {
+  padding: 1px 5px;
+  border: 1px solid rgb(165 222 177 / 22%);
+  border-radius: 4px;
+  background: #15241d;
+  color: #f3f8f2;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.game__objective-status {
+  margin: 10px 0 0;
+  color: #ffd27a;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .game__hud {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -245,6 +299,10 @@ h1 {
 @media (max-width: 440px) {
   .game__hud {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .game__briefing-grid {
+    grid-template-columns: 1fr;
   }
 
   .game__tutorial {

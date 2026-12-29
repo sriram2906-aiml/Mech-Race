@@ -18,6 +18,8 @@ const hud = {
   tutorialProgress: document.querySelector("#tutorial-progress"),
   tutorialProgressFill: document.querySelector("#tutorial-progress span"),
   tutorialAction: document.querySelector("#tutorial-action"),
+  objectiveLaps: document.querySelector("#objective-laps"),
+  objectiveStatus: document.querySelector("#objective-status"),
 };
 
 const player = {
@@ -354,6 +356,30 @@ function renderTutorial() {
     : "Skip tutorial · start full race";
 }
 
+function renderRaceBriefing() {
+  const raceMode = tutorial.active || tutorial.completed
+    ? "the beginner tutorial"
+    : "the race";
+  const lapLabel = race.totalLaps === 1 ? "lap" : "laps";
+  hud.objectiveLaps.textContent = `Complete ${race.totalLaps} ${lapLabel} in ${raceMode}.`;
+}
+
+function updateObjectiveStatus() {
+  let objective;
+  if (race.finished) {
+    objective = `Race complete — final position ${hud.position.textContent}.`;
+  } else if (race.startedAt === null) {
+    objective = "Next: cross the checkered start line to begin.";
+  } else if (race.checkpointIndex < checkpointDistances.length) {
+    objective = `Lap ${race.currentLap} of ${race.totalLaps} · next: pass checkpoint ${race.checkpointIndex + 1} of ${checkpointDistances.length}.`;
+  } else {
+    objective = `Lap ${race.currentLap} of ${race.totalLaps} · all checkpoints cleared; cross the finish line.`;
+  }
+  if (hud.objectiveStatus.textContent !== objective) {
+    hud.objectiveStatus.textContent = objective;
+  }
+}
+
 function resetRace(totalLaps) {
   pressedKeys.clear();
   hud.tutorialPanel.hidden = true;
@@ -379,6 +405,7 @@ function resetRace(totalLaps) {
   player.walkCycle = 0;
   race.previousX = player.x + player.size / 2;
   initializeRivals();
+  renderRaceBriefing();
   canvas.focus();
 }
 
@@ -392,6 +419,7 @@ function advanceTutorial() {
     tutorial.completed = true;
   }
   renderTutorial();
+  renderRaceBriefing();
 }
 
 function updateTutorial(throttle, speedBeforeControl) {
@@ -426,6 +454,7 @@ hud.tutorialAction.addEventListener("click", () => {
 });
 
 renderTutorial();
+renderRaceBriefing();
 
 function formatRaceTime(milliseconds) {
   const tenths = Math.floor(Math.max(0, milliseconds) / 100);
@@ -574,6 +603,7 @@ function updateRaceHud(timestamp, onTrack) {
   } else {
     hud.status.textContent = "READY • CROSS THE START LINE TO BEGIN";
   }
+  updateObjectiveStatus();
 }
 
 function shortestAngleDifference(target, current) {
