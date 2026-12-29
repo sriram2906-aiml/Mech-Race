@@ -773,7 +773,7 @@ function updateObjectiveStatus() {
 
 function resetRace(totalLaps) {
   pressedKeys.clear();
-  hud.tutorialPanel.hidden = true;
+  hud.tutorialPanel.hidden = !tutorial.active;
   race.currentLap = 0;
   race.totalLaps = totalLaps;
   race.startedAt = null;
@@ -805,6 +805,20 @@ function resetRace(totalLaps) {
   initializeRivals();
   renderRaceBriefing();
   canvas.focus();
+}
+
+function restartRace() {
+  const totalLaps = race.totalLaps;
+  if (totalLaps === 1) {
+    tutorial.active = true;
+    tutorial.completed = false;
+    tutorial.step = 0;
+    renderTutorial();
+  } else {
+    tutorial.active = false;
+    tutorial.completed = false;
+  }
+  resetRace(totalLaps);
 }
 
 function advanceTutorial() {
@@ -854,8 +868,10 @@ hud.tutorialAction.addEventListener("click", () => {
 hud.resultsAction.addEventListener("click", () => {
   if (race.totalLaps === 1) {
     tutorial.completed = false;
+    resetRace(3);
+  } else {
+    restartRace();
   }
-  resetRace(3);
 });
 
 renderTutorial();
@@ -903,7 +919,7 @@ function showRaceResults() {
     ? "Start full 3-lap race"
     : playerLost
       ? "Retry race"
-      : "Race again";
+      : "Replay race";
   hud.resultsPanel.hidden = false;
   hud.resultsAction.focus();
 }
@@ -979,11 +995,20 @@ function drawRaceCheckpoints() {
 }
 
 window.addEventListener("keydown", (event) => {
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (
+    key === "r" &&
+    (canvas.matches(":focus") || !hud.resultsPanel.hidden)
+  ) {
+    event.preventDefault();
+    restartRace();
+    return;
+  }
+
   if (!canvas.matches(":focus")) {
     return;
   }
 
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (movementKeys.has(key)) {
     event.preventDefault();
     pressedKeys.add(key);
