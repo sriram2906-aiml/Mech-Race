@@ -66,6 +66,10 @@ h1 {
   background: linear-gradient(110deg, rgb(17 48 34 / 94%), rgb(12 29 24 / 94%));
 }
 
+.game__tutorial[hidden] {
+  display: none;
+}
+
 .game__tutorial-copy > span {
   color: #8df0a3;
   font-size: 0.68rem;
