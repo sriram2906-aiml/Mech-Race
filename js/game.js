@@ -31,9 +31,9 @@ const trackWaypoints = [
   { x: 230, y: 95 },
   { x: 268, y: 82 },
   { x: 305, y: 83 },
-  { x: 338, y: 103 },
-  { x: 367, y: 121 },
-  { x: 395, y: 104 },
+  { x: 340, y: 85 },
+  { x: 373, y: 77 },
+  { x: 405, y: 84 },
   { x: 425, y: 101 },
   { x: 451, y: 127 },
   { x: 477, y: 159 },
@@ -331,11 +331,11 @@ function drawCircuit() {
 
   context.fillStyle = "#23472f";
   context.beginPath();
-  context.ellipse(320, 200, 133, 66, 0, 0, Math.PI * 2);
+  context.ellipse(320, 200, 110, 55, 0, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = "rgb(154 190 112 / 17%)";
   context.beginPath();
-  context.ellipse(320, 200, 94, 42, 0, 0, Math.PI * 2);
+  context.ellipse(320, 200, 78, 35, 0, 0, Math.PI * 2);
   context.fill();
 
   context.fillStyle = "#dfe6d3";
