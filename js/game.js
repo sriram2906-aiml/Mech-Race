@@ -2195,7 +2195,7 @@ function drawCircuit(timestamp) {
   context.setLineDash([]);
   drawRaceCheckpoints();
   drawHazardZones(timestamp);
-  drawTrackObstacles();
+  drawTrackObstacles(timestamp);
 
   context.fillStyle = "#23472f";
   context.beginPath();

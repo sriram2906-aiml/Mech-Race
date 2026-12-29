@@ -53,6 +53,7 @@
               <li><kbd>↓</kbd> / <kbd>S</kbd> brakes; hold through a stop to reverse. Brake takes priority if both pedals are held. <kbd>←</kbd> / <kbd>A</kbd> and <kbd>→</kbd> / <kbd>D</kbd> steer.</li>
               <li><kbd>Shift</kbd> + <kbd>↑</kbd> / <kbd>W</kbd> boosts. Release Shift to cool the reactor.</li>
               <li>Press <kbd>R</kbd> to instantly restart the current tutorial or race.</li>
+              <li>Press <kbd>E</kbd> to pulse an EMP and disable nearby drones, pylons, and surge zones for a short time.</li>
               <li>Weave through the four staggered pylons on the upper-straight slalom.</li>
               <li>Stay on asphalt for better grip. After overheating, cool below 30% and release Shift to unlock boost.</li>
               <li>Avoid roaming hazard drones and active red surge zones; impacts drain speed.</li>
@@ -117,6 +118,19 @@
             aria-valuemin="0"
             aria-valuemax="100"
             aria-valuenow="0"
+          ><span></span></div>
+        </div>
+        <div class="game__stat game__stat--emp">
+          <span>Tactical EMP</span>
+          <output id="emp-readout">GRID</output>
+          <div
+            class="game__heat-meter game__emp-meter"
+            id="emp-meter"
+            role="progressbar"
+            aria-label="EMP recharge"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="100"
           ><span></span></div>
         </div>
       </section>
