@@ -329,13 +329,16 @@ function getNearestTrackPosition(x, y) {
   return { distance: nearestDistance, progress };
 }
 
+function isTrackHazardActive(hazard, timestamp) {
+  return ((timestamp + hazard.phase) % 8000) < 3600;
+}
+
 function getActiveTrackHazard(progress, trackDistance, timestamp) {
   if (trackDistance > 28) {
     return null;
   }
   return trackHazards.find((hazard) => {
-    const cyclePosition = (timestamp + hazard.phase) % 8000;
-    if (cyclePosition >= 3600) {
+    if (!isTrackHazardActive(hazard, timestamp)) {
       return false;
     }
     const difference = Math.abs(progress - hazard.distance);
@@ -651,7 +654,7 @@ window.addEventListener("keyup", (event) => {
 
 canvas.addEventListener("blur", () => pressedKeys.clear());
 
-function updateRaceHud(timestamp, onTrack) {
+function updateRaceHud(timestamp, onTrack, inSurgeZone) {
   const elapsed = race.startedAt === null
     ? 0
     : race.finished
@@ -693,7 +696,7 @@ function updateRaceHud(timestamp, onTrack) {
   }
   hud.speed.textContent = String(Math.round(Math.max(0, player.forwardSpeed) * (240 / player.maxSpeed)));
   hud.time.textContent = formatRaceTime(elapsed);
-  hud.surface.textContent = onTrack ? "ASPHALT" : "GRASS";
+  hud.surface.textContent = inSurgeZone ? "SURGE" : onTrack ? "ASPHALT" : "GRASS";
   const heat = Math.round(player.heat);
   hud.heat.textContent = String(heat);
   hud.heatMeter.setAttribute("aria-valuenow", String(heat));
@@ -714,7 +717,12 @@ function updateRaceHud(timestamp, onTrack) {
   if (race.finished) {
     hud.status.textContent = `FINISH • ${formatRaceTime(race.finishTime)}`;
   } else if (race.startedAt !== null) {
-    hud.status.textContent = `LAP ${race.currentLap} / ${race.totalLaps} • GATES ${race.checkpointIndex}/${checkpointDistances.length} • ${onTrack ? "ON CIRCUIT" : "OFF-TRACK • LOW GRIP"}`;
+    const surfaceStatus = inSurgeZone
+      ? "ACTIVE SURGE • SLOWDOWN"
+      : onTrack
+        ? "ON CIRCUIT"
+        : "OFF-TRACK • LOW GRIP";
+    hud.status.textContent = `LAP ${race.currentLap} / ${race.totalLaps} • GATES ${race.checkpointIndex}/${checkpointDistances.length} • ${surfaceStatus}`;
   } else {
     hud.status.textContent = "READY • CROSS THE START LINE TO BEGIN";
   }
@@ -725,7 +733,7 @@ function shortestAngleDifference(target, current) {
   return Math.atan2(Math.sin(target - current), Math.cos(target - current));
 }
 
-function updateRival(rival, deltaSeconds) {
+function updateRival(rival, deltaSeconds, timestamp) {
   if (race.startedAt === null || rival.finished) {
     updateBoostHeat(rival, false, false, deltaSeconds);
     rival.boosting = false;
@@ -862,7 +870,7 @@ function updateRival(rival, deltaSeconds) {
   const activeHazard = getActiveTrackHazard(
     newTrackPosition.progress,
     newTrackPosition.distance,
-    performance.now(),
+    timestamp,
   );
   if (activeHazard && rival.hazardCooldown <= 0) {
     forwardSpeed *= 0.58;
@@ -1088,6 +1096,7 @@ function resolveArenaCollisions() {
 }
 
 function update(deltaSeconds, timestamp) {
+  player.hazardCooldown = Math.max(0, player.hazardCooldown - deltaSeconds);
   const throttle =
     Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w")) -
     Number(pressedKeys.has("ArrowDown") || pressedKeys.has("s"));
@@ -1185,7 +1194,10 @@ function update(deltaSeconds, timestamp) {
     player.walkCycle += deltaSeconds * (4 + speedRatio * 8);
   }
 
-  rivals.forEach((rival) => updateRival(rival, deltaSeconds));
+  rivals.forEach((rival) => updateRival(rival, deltaSeconds, timestamp));
+  if (race.startedAt !== null && !race.finished) {
+    updateMovingHazards(deltaSeconds, timestamp);
+  }
   resolveArenaCollisions();
   forwardSpeed = player.forwardSpeed;
   lateralSpeed = player.lateralSpeed;
@@ -1193,6 +1205,20 @@ function update(deltaSeconds, timestamp) {
   const newCenterX = player.x + player.size / 2;
   const newCenterY = player.y + player.size / 2;
   const surfaceAfterMove = getNearestTrackPosition(newCenterX, newCenterY);
+  const activeHazard = getActiveTrackHazard(
+    surfaceAfterMove.progress,
+    surfaceAfterMove.distance,
+    timestamp,
+  );
+  if (activeHazard && player.hazardCooldown <= 0) {
+    forwardSpeed *= 0.58;
+    lateralSpeed *= 0.4;
+    player.forwardSpeed = forwardSpeed;
+    player.lateralSpeed = lateralSpeed;
+    player.velocityX *= 0.58;
+    player.velocityY *= 0.58;
+    player.hazardCooldown = 1.1;
+  }
   const raceProgress =
     (surfaceAfterMove.progress - finishLineProgress + trackLength) % trackLength;
   const crossedStartLine =
@@ -1245,7 +1271,11 @@ function update(deltaSeconds, timestamp) {
   updateTutorial(throttle, speedBeforeControl);
   race.previousX = newCenterX;
 
-  updateRaceHud(timestamp, surfaceAfterMove.distance <= 34);
+  updateRaceHud(
+    timestamp,
+    surfaceAfterMove.distance <= 34,
+    activeHazard !== null,
+  );
 }
 
 function drawTree(x, y, scale = 1) {
