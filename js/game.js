@@ -227,25 +227,25 @@ const trackHazards = [
 const chicaneProgress = getNearestTrackPosition(268, 82).progress;
 const trackObstacles = [
   {
-    distance: (chicaneProgress - 68 + trackLength) % trackLength,
+    distance: (chicaneProgress - 105 + trackLength) % trackLength,
     lateralOffset: 20,
     radius: 7,
     color: "#ffd27a",
   },
   {
-    distance: (chicaneProgress - 23 + trackLength) % trackLength,
+    distance: (chicaneProgress - 35 + trackLength) % trackLength,
     lateralOffset: -20,
     radius: 7,
     color: "#72e8dc",
   },
   {
-    distance: (chicaneProgress + 23) % trackLength,
+    distance: (chicaneProgress + 35) % trackLength,
     lateralOffset: 20,
     radius: 7,
     color: "#ffd27a",
   },
   {
-    distance: (chicaneProgress + 68) % trackLength,
+    distance: (chicaneProgress + 105) % trackLength,
     lateralOffset: -20,
     radius: 7,
     color: "#72e8dc",
@@ -375,7 +375,7 @@ function getRivalAvoidanceOffset(progress, lookAhead) {
       nearestObstacle = obstacle;
     }
   });
-  return nearestObstacle ? -Math.sign(nearestObstacle.lateralOffset) * 27 : 0;
+  return nearestObstacle ? -Math.sign(nearestObstacle.lateralOffset) * 24 : 0;
 }
 
 function isTrackHazardActive(hazard, timestamp) {
@@ -798,7 +798,7 @@ function updateRival(rival, deltaSeconds, timestamp) {
 
   const lookAhead = 34 + Math.max(0, rival.forwardSpeed) * 0.24;
   const target = getTrackPosition(rival.distance + lookAhead);
-  const avoidanceOffset = getRivalAvoidanceOffset(rival.distance, lookAhead + 70);
+  const avoidanceOffset = getRivalAvoidanceOffset(rival.distance, lookAhead + 110);
   target.x += Math.cos(target.angle) * avoidanceOffset;
   target.y += Math.sin(target.angle) * avoidanceOffset;
   const desiredAngle = Math.atan2(target.y - centerY, target.x - centerX) + Math.PI / 2;
