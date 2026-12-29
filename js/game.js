@@ -213,6 +213,42 @@ const trackSegmentLengths = trackSamples.map((point, index) => {
 const trackLength = trackSegmentLengths.reduce((total, length) => total + length, 0);
 const finishLineProgress = getNearestTrackPosition(finishLine.x, finishLine.y).progress;
 const checkpointDistances = [0.25, 0.5, 0.75].map((fraction) => trackLength * fraction);
+const trackHazards = [
+  {
+    distance: (finishLineProgress + trackLength * 0.36) % trackLength,
+    phase: 0,
+  },
+  {
+    distance: (finishLineProgress + trackLength * 0.72) % trackLength,
+    phase: 3200,
+  },
+];
+const movingHazards = [
+  {
+    gridDistance: (finishLineProgress + trackLength * 0.17) % trackLength,
+    speed: 58,
+    sway: 15,
+    swayFrequency: 0.0015,
+    phase: 1.1,
+    size: 24,
+    collisionRadius: 13,
+    mass: 6,
+    color: "#ee6b52",
+    accent: "#ffd27a",
+  },
+  {
+    gridDistance: (finishLineProgress + trackLength * 0.63) % trackLength,
+    speed: 72,
+    sway: 18,
+    swayFrequency: 0.0012,
+    phase: 3.4,
+    size: 24,
+    collisionRadius: 13,
+    mass: 6,
+    color: "#b968d0",
+    accent: "#f3a5ff",
+  },
+];
 const rivals = [
   {
     gridDistance: (finishLineProgress - 85 + trackLength) % trackLength,
@@ -290,6 +326,21 @@ function getNearestTrackPosition(x, y) {
   }
 
   return { distance: nearestDistance, progress };
+}
+
+function getActiveTrackHazard(progress, trackDistance, timestamp) {
+  if (trackDistance > 28) {
+    return null;
+  }
+  return trackHazards.find((hazard) => {
+    const cyclePosition = (timestamp + hazard.phase) % 8000;
+    if (cyclePosition >= 3600) {
+      return false;
+    }
+    const difference = Math.abs(progress - hazard.distance);
+    const distanceAlongTrack = Math.min(difference, trackLength - difference);
+    return distanceAlongTrack <= 16;
+  }) || null;
 }
 
 function updateBoostHeat(mech, boostRequested, boostHeld, deltaSeconds) {
