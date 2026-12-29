@@ -514,16 +514,32 @@ function drawKerb(points) {
 function drawRaceCheckpoints() {
   checkpointDistances.forEach((distance, index) => {
     const position = getTrackPosition(finishLineProgress + distance);
+    const active = !race.finished && index === race.checkpointIndex;
+    const color = active ? "#69f4e3" : index < race.checkpointIndex ? "#4c9f8c" : "#8df0a3";
     context.save();
     context.translate(position.x, position.y);
     context.rotate(position.angle);
-    context.setLineDash([6, 5]);
-    context.strokeStyle = index === 1 ? "#ffd27a" : "#8df0a3";
-    context.lineWidth = 3;
+    context.globalAlpha = active ? 1 : 0.62;
+    context.shadowColor = color;
+    context.shadowBlur = active ? 11 : 4;
+    context.strokeStyle = color;
+    context.lineWidth = active ? 3 : 2;
+    context.setLineDash(active ? [] : [5, 5]);
     context.beginPath();
-    context.moveTo(-30, 0);
-    context.lineTo(30, 0);
+    context.moveTo(-31, 0);
+    context.lineTo(31, 0);
+    context.moveTo(-31, -8);
+    context.lineTo(-31, 7);
+    context.lineTo(-27, 11);
+    context.moveTo(31, -8);
+    context.lineTo(31, 7);
+    context.lineTo(27, 11);
     context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = color;
+    context.font = "700 7px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.fillText(`GATE ${index + 1}`, 0, -5);
     context.restore();
   });
 }
@@ -1378,13 +1394,21 @@ function drawCircuit(timestamp) {
   context.fillStyle = "#263a32";
   context.fillRect(pitBuilding.x, pitBuilding.y, pitBuilding.width, pitBuilding.height);
   context.fillStyle = "#93c98e";
-  context.fillRect(pitBuilding.x + 3, pitBuilding.y + 4, pitBuilding.width - 6, 3);
+  context.fillRect(pitBuilding.x + 3, pitBuilding.y + 4, pitBuilding.width - 6, 2);
+  context.fillStyle = "#152522";
+  context.fillRect(pitBuilding.x + 4, pitBuilding.y + 9, pitBuilding.width - 8, 8);
+  context.fillStyle = "#65d9ce";
+  context.fillRect(pitBuilding.x + 7, pitBuilding.y + 11, 5, 4);
+  context.fillRect(pitBuilding.x + 17, pitBuilding.y + 11, 5, 4);
   context.fillStyle = "#b8c5ac";
   context.font = "700 7px system-ui, sans-serif";
   context.textAlign = "center";
-  context.fillText("PIT", pitBuilding.x + pitBuilding.width / 2, pitBuilding.y + 22);
+  context.fillText("PIT", pitBuilding.x + pitBuilding.width / 2, pitBuilding.y + 26);
   context.fillStyle = "#6e8e75";
-  context.fillRect(pitBuilding.x + 5, pitBuilding.y + 30, pitBuilding.width - 11, 8);
+  context.fillRect(pitBuilding.x + 5, pitBuilding.y + 33, pitBuilding.width - 11, 7);
+  context.fillStyle = "#ffd27a";
+  context.fillRect(pitBuilding.x + 7, pitBuilding.y + 35, 3, 3);
+  context.fillRect(pitBuilding.x + 13, pitBuilding.y + 35, 3, 3);
 }
 
 function drawMech(mech, walkAmount = 1) {
@@ -1582,9 +1606,9 @@ function drawMechs() {
   drawMech(player, player.walkAmount);
 }
 
-function draw() {
+function draw(timestamp) {
   context.clearRect(0, 0, canvas.width, canvas.height);
-  drawCircuit();
+  drawCircuit(timestamp);
   drawMechs();
 }
 
@@ -1594,7 +1618,7 @@ function gameLoop(timestamp) {
   previousFrameTime = timestamp;
 
   update(deltaSeconds, timestamp);
-  draw();
+  draw(timestamp);
   window.requestAnimationFrame(gameLoop);
 }
 
