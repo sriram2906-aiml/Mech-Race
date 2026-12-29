@@ -1050,6 +1050,13 @@ function drawRaceCheckpoints() {
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (key === "e" && canvas.matches(":focus")) {
+    event.preventDefault();
+    if (!event.repeat) {
+      activateEmp(performance.now());
+    }
+    return;
+  }
   if (
     key === "r" &&
     (canvas.matches(":focus") || !hud.resultsPanel.hidden)
@@ -1177,6 +1184,24 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
   hud.heatMeter.parentElement.classList.toggle("is-hot", player.heat >= 75);
   hud.heatMeter.parentElement.classList.toggle("is-boosting", player.boosting);
   hud.heatMeter.parentElement.classList.toggle("is-overheated", player.overheated);
+  const empCharge = Math.round(
+    (1 - player.empCooldown / EMP_COOLDOWN_SECONDS) * 100,
+  );
+  hud.empReadout.textContent = race.startedAt === null
+    ? "GRID"
+    : player.empNoticeTime > 0
+      ? player.empTargets > 0
+        ? `PULSE · ${player.empTargets} OFFLINE`
+        : "PULSE · NO TARGETS"
+      : player.empCooldown > 0
+        ? `RECHARGE ${Math.ceil(player.empCooldown)}s`
+        : "READY · E";
+  hud.empMeter.setAttribute("aria-valuenow", String(empCharge));
+  hud.empFill.style.width = `${empCharge}%`;
+  hud.empMeter.parentElement.classList.toggle(
+    "is-ready",
+    race.startedAt !== null && player.empCooldown <= 0,
+  );
   hud.drive.textContent = player.driveState === "accelerate"
     ? "ACCEL"
     : player.driveState.toUpperCase();
@@ -1205,6 +1230,52 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
   if (race.finished && hud.resultsPanel.hidden) {
     showRaceResults();
   }
+}
+
+function activateEmp(timestamp) {
+  if (race.startedAt === null || race.finished || player.empCooldown > 0) {
+    return;
+  }
+
+  const centerX = player.x + player.size / 2;
+  const centerY = player.y + player.size / 2;
+  const radiusSquared = EMP_RADIUS * EMP_RADIUS;
+  const disabledUntil = timestamp + EMP_DISABLE_MILLISECONDS;
+  let disabledCount = 0;
+  const disableIfNearby = (targetX, targetY, target) => {
+    const deltaX = centerX - targetX;
+    const deltaY = centerY - targetY;
+    if (deltaX * deltaX + deltaY * deltaY > radiusSquared) {
+      return;
+    }
+    target.disabledUntil = Math.max(target.disabledUntil, disabledUntil);
+    disabledCount += 1;
+  };
+
+  movingHazards.forEach((hazard) => {
+    disableIfNearby(
+      hazard.x + hazard.size / 2,
+      hazard.y + hazard.size / 2,
+      hazard,
+    );
+    if (hazard.disabledUntil > timestamp) {
+      hazard.velocityX = 0;
+      hazard.velocityY = 0;
+    }
+  });
+  trackObstacles.forEach((obstacle) => {
+    const position = getTrackObstaclePosition(obstacle);
+    disableIfNearby(position.x, position.y, obstacle);
+  });
+  trackHazards.forEach((hazard) => {
+    const position = getTrackPosition(hazard.distance);
+    disableIfNearby(position.x, position.y, hazard);
+  });
+
+  player.empCooldown = EMP_COOLDOWN_SECONDS;
+  player.empPulse = EMP_PULSE_SECONDS;
+  player.empTargets = disabledCount;
+  player.empNoticeTime = 1.4;
 }
 
 function shortestAngleDifference(target, current) {
@@ -2297,6 +2368,66 @@ function drawOverheatVents(timestamp) {
   context.restore();
 }
 
+function drawImpactEffect(mech) {
+  if (mech.impactFlash <= 0) {
+    return;
+  }
+
+  const fade = Math.min(1, mech.impactFlash / 0.3);
+  const angle =
+    Math.atan2(mech.impactNormalY, mech.impactNormalX) - mech.angle;
+  context.save();
+  context.translate(
+    Math.cos(angle) * mech.collisionRadius * 0.72,
+    Math.sin(angle) * mech.collisionRadius * 0.72,
+  );
+  context.globalAlpha = fade;
+  context.shadowColor = "#fff0a8";
+  context.shadowBlur = 9;
+  context.strokeStyle = "#ffd27a";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(0, 0, 3 + (1 - fade) * 7 * mech.impactStrength, -2.4, 2.4);
+  context.stroke();
+  for (let spark = 0; spark < 4; spark += 1) {
+    const sparkAngle = -1.2 + spark * 0.8;
+    const length = 4 + mech.impactStrength * 5 + (1 - fade) * 3;
+    context.beginPath();
+    context.moveTo(Math.cos(sparkAngle) * 2, Math.sin(sparkAngle) * 2);
+    context.lineTo(Math.cos(sparkAngle) * length, Math.sin(sparkAngle) * length);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawEmpPulse(timestamp) {
+  if (player.empPulse <= 0) {
+    return;
+  }
+
+  const progress = 1 - player.empPulse / EMP_PULSE_SECONDS;
+  const radius = 14 + progress * EMP_RADIUS;
+  context.save();
+  context.translate(player.x + player.size / 2, player.y + player.size / 2);
+  context.globalAlpha = 1 - progress;
+  context.shadowColor = "#71fff0";
+  context.shadowBlur = 14;
+  context.strokeStyle = "#a0fff5";
+  context.lineWidth = 3 - progress * 1.8;
+  context.setLineDash([8, 5]);
+  context.lineDashOffset = timestamp * 0.035;
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
+  context.globalAlpha *= 0.65;
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
 function drawMech(mech, walkAmount = mech.walkAmount || 0, timestamp = 0) {
   const centerX = mech.x + mech.size / 2;
   const centerY = mech.y + mech.size / 2;
@@ -2516,6 +2647,7 @@ function drawMech(mech, walkAmount = mech.walkAmount || 0, timestamp = 0) {
   if (mech.overheated) {
     drawOverheatVents(timestamp);
   }
+  drawImpactEffect(mech);
 
   context.restore();
   context.restore();
