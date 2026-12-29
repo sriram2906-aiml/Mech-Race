@@ -5,7 +5,12 @@ const player = {
   x: canvas.width / 2 - 20,
   y: canvas.height - 106,
   size: 40,
-  speed: 220,
+  maxSpeed: 220,
+  acceleration: 900,
+  braking: 1250,
+  turnRate: 8,
+  velocityX: 0,
+  velocityY: 0,
   angle: 0,
   walkCycle: 0,
   walkAmount: 0,
@@ -57,18 +62,47 @@ function update(deltaSeconds) {
     Number(pressedKeys.has("ArrowDown") || pressedKeys.has("s")) -
     Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w"));
   const movementLength = Math.hypot(horizontal, vertical) || 1;
-  const distance = (player.speed * deltaSeconds) / movementLength;
-  const isWalking = Boolean(horizontal || vertical);
+  const targetVelocityX = (horizontal / movementLength) * player.maxSpeed;
+  const targetVelocityY = (vertical / movementLength) * player.maxSpeed;
+  const velocityDifferenceX = targetVelocityX - player.velocityX;
+  const velocityDifferenceY = targetVelocityY - player.velocityY;
+  const velocityDifference = Math.hypot(velocityDifferenceX, velocityDifferenceY);
+  const maxVelocityChange = (horizontal || vertical ? player.acceleration : player.braking) * deltaSeconds;
 
-  if (isWalking) {
-    player.angle = Math.atan2(vertical, horizontal) + Math.PI / 2;
-    player.walkCycle += deltaSeconds * 11;
+  if (velocityDifference <= maxVelocityChange) {
+    player.velocityX = targetVelocityX;
+    player.velocityY = targetVelocityY;
+  } else {
+    player.velocityX += (velocityDifferenceX / velocityDifference) * maxVelocityChange;
+    player.velocityY += (velocityDifferenceY / velocityDifference) * maxVelocityChange;
   }
-  player.walkAmount += ((isWalking ? 1 : 0) - player.walkAmount) * Math.min(1, deltaSeconds * 10);
-  player.x += horizontal * distance;
-  player.y += vertical * distance;
+
+  if (horizontal || vertical) {
+    const targetAngle = Math.atan2(vertical, horizontal) + Math.PI / 2;
+    const angleDifference = Math.atan2(
+      Math.sin(targetAngle - player.angle),
+      Math.cos(targetAngle - player.angle),
+    );
+    const maxTurn = player.turnRate * deltaSeconds;
+    player.angle += Math.max(-maxTurn, Math.min(maxTurn, angleDifference));
+  }
+
+  const speedRatio = Math.min(1, Math.hypot(player.velocityX, player.velocityY) / player.maxSpeed);
+  player.walkAmount += (speedRatio - player.walkAmount) * Math.min(1, deltaSeconds * 8);
+  if (speedRatio > 0.02) {
+    player.walkCycle += deltaSeconds * (4 + speedRatio * 8);
+  }
+
+  player.x += player.velocityX * deltaSeconds;
+  player.y += player.velocityY * deltaSeconds;
   player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
   player.y = Math.max(0, Math.min(canvas.height - player.size, player.y));
+  if (player.x === 0 || player.x === canvas.width - player.size) {
+    player.velocityX = 0;
+  }
+  if (player.y === 0 || player.y === canvas.height - player.size) {
+    player.velocityY = 0;
+  }
 
   rivals.forEach((rival) => {
     rival.orbit += rival.speed * deltaSeconds;
