@@ -798,7 +798,7 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
     racers.sort((first, second) => second.distance - first.distance);
     hud.position.textContent = `P${racers.findIndex((racer) => racer.player) + 1} / ${racers.length}`;
   }
-  hud.speed.textContent = String(Math.round(Math.max(0, player.forwardSpeed) * (240 / player.maxSpeed)));
+  hud.speed.textContent = String(Math.round(Math.abs(player.forwardSpeed) * (240 / player.maxSpeed)));
   hud.time.textContent = formatRaceTime(elapsed);
   hud.surface.textContent = inSurgeZone ? "SURGE" : onTrack ? "ASPHALT" : "GRASS";
   const heat = Math.round(player.heat);
@@ -810,7 +810,9 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
   hud.heatMeter.parentElement.classList.toggle("is-hot", player.heat >= 75);
   hud.heatMeter.parentElement.classList.toggle("is-boosting", player.boosting);
   hud.heatMeter.parentElement.classList.toggle("is-overheated", player.overheated);
-  hud.drive.textContent = player.driveState.toUpperCase();
+  hud.drive.textContent = player.driveState === "accelerate"
+    ? "ACCEL"
+    : player.driveState.toUpperCase();
   hud.drive.parentElement.dataset.state = player.driveState;
   hud.boost.textContent = player.overheated
     ? "LOCKED"
@@ -887,8 +889,6 @@ function updateRival(rival, deltaSeconds, timestamp) {
   } else if (rival.forwardSpeed > targetSpeed + 10) {
     throttle = -1;
   }
-  rival.isAccelerating = throttle > 0;
-  rival.isBraking = throttle < 0 && rival.forwardSpeed > 0;
   const hasClearLine = curveSeverity < 0.3 && Math.abs(angleError) < 0.34;
   const boostRequested =
     !rival.finished &&
@@ -899,6 +899,8 @@ function updateRival(rival, deltaSeconds, timestamp) {
   if (boostRequested) {
     throttle = 1;
   }
+  rival.isAccelerating = throttle > 0;
+  rival.isBraking = throttle < 0 && rival.forwardSpeed > 0;
   updateBoostHeat(rival, boostRequested, boostRequested, deltaSeconds);
 
   const onTrack = currentTrackPosition.distance <= 34;
@@ -1403,6 +1405,8 @@ function update(deltaSeconds, timestamp) {
   }
   updateTutorial(throttle, speedBeforeControl);
   player.isBraking = brakePressed && forwardSpeed > 0 && !race.finished;
+  player.isAccelerating =
+    acceleratePressed && !brakePressed && !race.finished;
   if (race.finished) {
     player.driveState = "finish";
   } else if (player.isBraking) {
@@ -1938,6 +1942,16 @@ function drawMech(mech, walkAmount = 1) {
   context.lineTo(1, -18);
   context.closePath();
   context.fill();
+
+  if (mech.isBraking && mech.forwardSpeed > 0) {
+    context.save();
+    context.shadowColor = "#ff514c";
+    context.shadowBlur = 7;
+    context.fillStyle = "#ff6257";
+    context.fillRect(-8, 9, 4, 2);
+    context.fillRect(4, 9, 4, 2);
+    context.restore();
+  }
 
   context.restore();
 }
