@@ -1066,6 +1066,80 @@ function drawRaceCheckpoints() {
   });
 }
 
+function isControlPressed(key) {
+  return pressedKeys.has(key) || touchKeys.has(key);
+}
+
+function releaseTouchPointer(event) {
+  const control = touchPointers.get(event.pointerId);
+  if (!control) {
+    return;
+  }
+  touchPointers.delete(event.pointerId);
+  const stillPressed = Array.from(touchPointers.values()).some(
+    (active) => active.key === control.key,
+  );
+  if (!stillPressed) {
+    touchKeys.delete(control.key);
+  }
+  control.button.setAttribute("aria-pressed", String(stillPressed));
+}
+
+function clearTouchControls() {
+  touchPointers.forEach(({ button }) => {
+    button.setAttribute("aria-pressed", "false");
+  });
+  touchPointers.clear();
+  touchKeys.clear();
+}
+
+function configureTouchControls() {
+  document.querySelectorAll("[data-drive-key]").forEach((button) => {
+    const key = button.dataset.driveKey;
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      if (button.setPointerCapture) {
+        button.setPointerCapture(event.pointerId);
+      }
+      touchPointers.set(event.pointerId, { key, button });
+      touchKeys.add(key);
+      button.setAttribute("aria-pressed", "true");
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
+      button.addEventListener(type, releaseTouchPointer);
+    });
+    button.addEventListener("click", (event) => {
+      if (event.detail !== 0) {
+        return;
+      }
+      touchKeys.add(key);
+      button.setAttribute("aria-pressed", "true");
+      window.setTimeout(() => {
+        const stillPressed = Array.from(touchPointers.values()).some(
+          (active) => active.key === key,
+        );
+        if (!stillPressed) {
+          touchKeys.delete(key);
+        }
+        button.setAttribute("aria-pressed", String(stillPressed));
+      }, 160);
+    });
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
+  });
+
+  document.querySelectorAll("[data-drive-action]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.driveAction === "emp") {
+        activateEmp(performance.now());
+      } else if (button.dataset.driveAction === "restart") {
+        restartRace();
+      }
+    });
+  });
+}
+
+configureTouchControls();
+
 window.addEventListener("keydown", (event) => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === "e" && canvas.matches(":focus")) {
@@ -1100,6 +1174,16 @@ window.addEventListener("keyup", (event) => {
 });
 
 canvas.addEventListener("blur", () => pressedKeys.clear());
+window.addEventListener("blur", () => {
+  pressedKeys.clear();
+  clearTouchControls();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pressedKeys.clear();
+    clearTouchControls();
+  }
+});
 
 function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
   const elapsed = race.startedAt === null
