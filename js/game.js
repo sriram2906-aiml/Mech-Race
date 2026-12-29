@@ -1291,8 +1291,12 @@ function updateRival(rival, deltaSeconds, timestamp) {
 
   rival.forwardSpeed = forwardSpeed;
   rival.lateralSpeed = lateralSpeed;
-  rival.walkAmount = Math.min(1, forwardSpeed / rival.maxSpeed);
-  rival.walkCycle += deltaSeconds * (4 + rival.walkAmount * 8);
+  const speedRatio = Math.min(1, Math.abs(forwardSpeed) / rival.maxSpeed);
+  rival.walkAmount += (speedRatio - rival.walkAmount) * Math.min(1, deltaSeconds * 8);
+  if (rival.walkAmount > 0.02) {
+    rival.walkCycle +=
+      deltaSeconds * (4 + rival.walkAmount * 8) * (forwardSpeed < 0 ? -1 : 1);
+  }
 
   const newCenterX = rival.x + rival.size / 2;
   const newCenterY = rival.y + rival.size / 2;
@@ -1347,6 +1351,7 @@ function updateRival(rival, deltaSeconds, timestamp) {
       if (rival.currentLap >= race.totalLaps) {
         rival.finished = true;
         rival.finishTime = timestamp - race.startedAt;
+        rival.walkAmount = 0;
         rival.forwardSpeed = 0;
         rival.velocityX = 0;
         rival.velocityY = 0;
@@ -1643,7 +1648,8 @@ function update(deltaSeconds, timestamp) {
   );
   player.walkAmount += (speedRatio - player.walkAmount) * Math.min(1, deltaSeconds * 8);
   if (speedRatio > 0.02) {
-    player.walkCycle += deltaSeconds * (4 + speedRatio * 8);
+    player.walkCycle +=
+      deltaSeconds * (4 + speedRatio * 8) * (forwardSpeed < 0 ? -1 : 1);
   }
 
   rivals.forEach((rival) => updateRival(rival, deltaSeconds, timestamp));
@@ -1713,6 +1719,7 @@ function update(deltaSeconds, timestamp) {
       player.lateralSpeed = 0;
       player.velocityX = 0;
       player.velocityY = 0;
+      player.walkAmount = 0;
     } else if (race.checkpointIndex >= checkpointDistances.length) {
       race.currentLap += 1;
       race.lapStartedAt = timestamp;
@@ -2073,11 +2080,19 @@ function drawCircuit(timestamp) {
   context.fillRect(pitBuilding.x + 13, pitBuilding.y + 35, 3, 3);
 }
 
-function drawMech(mech, walkAmount = 1) {
+function drawMech(mech, walkAmount = mech.walkAmount || 0) {
   const centerX = mech.x + mech.size / 2;
   const centerY = mech.y + mech.size / 2;
-  const step = Math.sin(mech.walkCycle) * 4 * walkAmount;
-  const armSwing = Math.sin(mech.walkCycle + Math.PI) * 2.5 * walkAmount;
+  const gait = Math.max(0, Math.min(1, walkAmount));
+  const speedRatio = Math.min(1, Math.abs(mech.forwardSpeed || 0) / (mech.maxSpeed || 1));
+  const bodyBob = Math.abs(Math.sin(mech.walkCycle * 2)) * 1.2 * gait;
+  const bodyDriveOffset = mech.isBraking
+    ? speedRatio * 0.8
+    : mech.isAccelerating || mech.boosting
+      ? -speedRatio * 1.2
+      : 0;
+  const lateralRatio = (mech.lateralSpeed || 0) / (mech.maxSpeed || 1);
+  const bodyLean = Math.max(-1, Math.min(1, lateralRatio)) * 0.1;
 
   context.save();
   context.translate(centerX, centerY);
@@ -2113,64 +2128,89 @@ function drawMech(mech, walkAmount = 1) {
   context.lineJoin = "round";
 
   [-1, 1].forEach((side) => {
-    const stride = step * side;
+    const phase = mech.walkCycle + (side > 0 ? Math.PI : 0);
+    const stride = Math.sin(phase) * 5 * gait;
+    const lift = Math.max(0, Math.cos(phase)) * 3.5 * gait;
     const hipX = side * 5;
-    const kneeX = hipX + stride * 0.45;
-    const footX = hipX + stride;
+    const kneeX = hipX + side * stride * 0.16;
+    const kneeY = 13 - stride * 0.3 - lift * 0.35;
+    const footX = hipX + side * stride * 0.12;
+    const footY = 18 - stride - lift;
     context.strokeStyle = "#18232a";
     context.lineWidth = 8;
     context.beginPath();
     context.moveTo(hipX, 7);
-    context.lineTo(kneeX, 13);
-    context.lineTo(footX, 18);
+    context.lineTo(kneeX, kneeY);
+    context.lineTo(footX, footY);
     context.stroke();
     context.strokeStyle = mech.color;
     context.lineWidth = 5;
     context.beginPath();
     context.moveTo(hipX, 8);
-    context.lineTo(kneeX, 13);
+    context.lineTo(kneeX, kneeY);
+    context.stroke();
+    context.strokeStyle = "#39464a";
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(kneeX, kneeY + 1);
+    context.lineTo(footX, footY - 1);
+    context.stroke();
+    context.strokeStyle = mech.accent;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(kneeX + side, kneeY + 2);
+    context.lineTo(footX + side, footY - 2);
     context.stroke();
     context.fillStyle = "#a9b8b8";
     context.beginPath();
-    context.arc(kneeX, 13, 2.3, 0, Math.PI * 2);
+    context.arc(kneeX, kneeY, 2.3, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "#1b252a";
     context.beginPath();
-    context.moveTo(footX - 4, 17);
-    context.lineTo(footX + 3, 17);
-    context.lineTo(footX + 5, 20);
-    context.lineTo(footX + 4, 22);
-    context.lineTo(footX - 5, 22);
-    context.lineTo(footX - 6, 20);
+    context.moveTo(footX - 4, footY - 2);
+    context.lineTo(footX + 3, footY - 2);
+    context.lineTo(footX + 5, footY + 1);
+    context.lineTo(footX + 4, footY + 3);
+    context.lineTo(footX - 5, footY + 3);
+    context.lineTo(footX - 6, footY + 1);
     context.closePath();
     context.fill();
     context.fillStyle = mech.accent;
-    context.fillRect(footX - 2, 19, 5, 1.5);
+    context.fillRect(footX - 2, footY, 5, 1.5);
   });
 
+  context.save();
+  context.translate(0, bodyDriveOffset - bodyBob);
+  context.rotate(bodyLean);
+
   [-1, 1].forEach((side) => {
-    const swing = armSwing * side;
+    const phase = mech.walkCycle + (side > 0 ? 0 : Math.PI);
+    const swing = Math.sin(phase) * 4 * gait;
+    const elbowX = side * 12;
+    const elbowY = -1 - swing * 0.45;
+    const handX = side * 11;
+    const handY = 5 - swing;
     context.strokeStyle = "#202a30";
     context.lineWidth = 7;
     context.beginPath();
     context.moveTo(side * 8, -6);
-    context.lineTo(side * 12 + swing, -1);
-    context.lineTo(side * 11 + swing, 5);
+    context.lineTo(elbowX, elbowY);
+    context.lineTo(handX, handY);
     context.stroke();
     context.strokeStyle = mech.color;
     context.lineWidth = 4;
     context.beginPath();
     context.moveTo(side * 9, -5);
-    context.lineTo(side * 12 + swing, -1);
+    context.lineTo(elbowX, elbowY);
     context.stroke();
     context.fillStyle = "#a9b8b8";
     context.beginPath();
-    context.arc(side * 12 + swing, -1, 2.5, 0, Math.PI * 2);
+    context.arc(elbowX, elbowY, 2.5, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "#26333a";
-    context.fillRect(side * 11 + swing - 2, 4, 4, 4);
+    context.fillRect(handX - 2, handY - 1, 4, 4);
     context.fillStyle = mech.accent;
-    context.fillRect(side * 11 + swing - 2, 5, 4, 1.5);
+    context.fillRect(handX - 2, handY, 4, 1.5);
   });
 
   context.fillStyle = "#263139";
@@ -2271,10 +2311,11 @@ function drawMech(mech, walkAmount = 1) {
   }
 
   context.restore();
+  context.restore();
 }
 
 function drawMechs() {
-  rivals.forEach((rival) => drawMech(rival));
+  rivals.forEach((rival) => drawMech(rival, rival.walkAmount));
   drawMech(player, player.walkAmount);
 }
 
