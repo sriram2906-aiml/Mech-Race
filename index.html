@@ -13,17 +13,36 @@
       <header class="game__header">
         <p class="game__eyebrow">MECH ARENA • CIRCUIT 01</p>
         <h1>Neon Mech Circuit</h1>
-        <p class="game__instructions">Walk the circuit with the arrow keys or WASD.</p>
+        <p class="game__instructions">UP / W accelerate · DOWN / S brake or reverse · LEFT / A and RIGHT / D steer</p>
       </header>
+      <section class="game__hud" aria-label="Race telemetry">
+        <div class="game__stat">
+          <span>Lap</span>
+          <output id="lap-readout">READY</output>
+        </div>
+        <div class="game__stat">
+          <span>Speed</span>
+          <output><span id="speed-readout">0</span><small> km/h</small></output>
+        </div>
+        <div class="game__stat">
+          <span>Race time</span>
+          <output id="time-readout">00:00.0</output>
+        </div>
+        <div class="game__stat">
+          <span>Surface</span>
+          <output id="surface-readout">GRID</output>
+        </div>
+      </section>
+      <p class="game__race-status" id="race-status" role="status" aria-live="polite">Ready on the grid</p>
       <canvas
         class="game__canvas"
         id="game-canvas"
         width="640"
         height="400"
         tabindex="0"
-        aria-label="Mech arena. Use the arrow keys or WASD to walk around the circuit."
+        aria-label="Mech racing circuit. Use the arrow keys or WASD to race."
       ></canvas>
-      <p class="game__hint">Click the arena to focus it <span aria-hidden="true">·</span> Arrow keys / WASD to walk</p>
+      <p class="game__hint">Click the arena to focus it <span aria-hidden="true">·</span> Complete three laps to finish</p>
     </main>
   </body>
 </html>

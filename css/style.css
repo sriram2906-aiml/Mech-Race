@@ -54,6 +54,52 @@ h1 {
   font-size: clamp(0.95rem, 2vw, 1.05rem);
 }
 
+.game__hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 12px 16px;
+  border: 1px solid rgb(165 222 177 / 16%);
+  border-radius: 12px;
+  background: rgb(10 25 19 / 82%);
+}
+
+.game__stat {
+  display: grid;
+  gap: 3px;
+}
+
+.game__stat > span {
+  color: #86a193;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.game__stat output {
+  color: #f3f8f2;
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.game__stat small {
+  color: #a7b9b0;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.game__race-status {
+  min-height: 1.25em;
+  margin: 0 0 8px;
+  color: #8df0a3;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .game__canvas {
   display: block;
   width: 100%;
@@ -78,4 +124,10 @@ h1 {
 .game__hint span {
   padding: 0 5px;
   color: #8df0a3;
+}
+
+@media (max-width: 520px) {
+  .game__hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
