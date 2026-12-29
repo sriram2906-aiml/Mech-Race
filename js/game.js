@@ -203,7 +203,8 @@ const checkpointDistances = [0.25, 0.5, 0.75].map((fraction) => trackLength * fr
 const rivals = [
   {
     distance: (finishLineProgress - 85 + trackLength) % trackLength,
-    maxSpeed: 178,
+    raceMaxSpeed: 178,
+    tutorialMaxSpeed: 142,
     acceleration: 220,
     steeringRate: 2.45,
     walkCycle: 0,
@@ -216,7 +217,8 @@ const rivals = [
   },
   {
     distance: (finishLineProgress - 165 + trackLength) % trackLength,
-    maxSpeed: 190,
+    raceMaxSpeed: 190,
+    tutorialMaxSpeed: 150,
     acceleration: 245,
     steeringRate: 2.65,
     walkCycle: 1.8,
@@ -300,6 +302,7 @@ function updateBoostHeat(mech, boostRequested, boostHeld, deltaSeconds) {
 function initializeRivals() {
   rivals.forEach((rival) => {
     const position = getTrackPosition(rival.distance);
+    rival.maxSpeed = tutorial.active ? rival.tutorialMaxSpeed : rival.raceMaxSpeed;
     rival.x = position.x - rival.size / 2;
     rival.y = position.y - rival.size / 2;
     rival.angle = position.angle;
@@ -331,6 +334,76 @@ function initializeRivals() {
 }
 
 initializeRivals();
+
+function renderTutorial() {
+  const completed = tutorial.completed;
+  const step = tutorialSteps[tutorial.step];
+  const progress = completed ? tutorialSteps.length : tutorial.step;
+  hud.tutorialStep.textContent = completed
+    ? "TUTORIAL COMPLETE"
+    : `STEP ${tutorial.step + 1} / ${tutorialSteps.length}`;
+  hud.tutorialTitle.textContent = completed ? "You cleared the circuit" : step.title;
+  hud.tutorialInstructions = completed
+    ? (hud.tutorialInstructions.textContent = "You are ready for a full three-lap race.")
+    : (hud.tutorialInstructions.textContent = step.instructions);
+  hud.tutorialProgress.setAttribute("aria-valuenow", String(progress));
+  hud.tutorialProgressFill.style.width = `${(progress / tutorialSteps.length) * 100}%`;
+  hud.tutorialAction.textContent = completed
+    ? "Start full 3-lap race"
+    : "Skip tutorial · start full race";
+}
+
+function resetRace(totalLaps) {
+  pressedKeys.clear();
+  race.currentLap = 0;
+  race.totalLaps = totalLaps;
+  race.startedAt = null;
+  race.lapStartedAt = null;
+  race.finishTime = null;
+  race.finished = false;
+  race.checkpointIndex = 0;
+  race.previousProgress = 0;
+  player.x = canvas.width / 2 - player.size / 2;
+  player.y = canvas.height - 106;
+  player.forwardSpeed = 0;
+  player.lateralSpeed = 0;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.angle = -Math.PI / 2;
+  player.heat = 0;
+  player.overheated = false;
+  player.boosting = false;
+  player.walkAmount = 0;
+  player.walkCycle = 0;
+  race.previousX = player.x + player.size / 2;
+  initializeRivals();
+  canvas.focus();
+}
+
+function advanceTutorial() {
+  if (!tutorial.active) {
+    return;
+  }
+  tutorial.step += 1;
+  if (tutorial.step >= tutorialSteps.length) {
+    tutorial.active = false;
+    tutorial.completed = true;
+  }
+  renderTutorial();
+}
+
+hud.tutorialAction.addEventListener("click", () => {
+  if (tutorial.active) {
+    tutorial.active = false;
+    tutorialPanel.hidden = true;
+    resetRace(3);
+  } else if (tutorial.completed) {
+    tutorial.completed = false;
+    resetRace(3);
+  }
+});
+
+renderTutorial();
 
 function formatRaceTime(milliseconds) {
   const tenths = Math.floor(Math.max(0, milliseconds) / 100);
