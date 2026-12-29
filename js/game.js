@@ -2146,8 +2146,14 @@ function drawReactorHeat(mech, timestamp, heatRatio) {
   context.shadowColor = color;
   context.shadowBlur = overheat ? 12 : 7;
   context.beginPath();
-  context.ellipse(0, 1, 13 + pulse, 17 + pulse, 0, 0, Math.PI * 2);
+  context.ellipse(0, 1, 17 + pulse * 2, 22 + pulse * 2, 0, 0, Math.PI * 2);
   context.stroke();
+  context.setLineDash([2, 4]);
+  context.lineDashOffset = -timestamp * 0.025;
+  context.beginPath();
+  context.ellipse(0, 1, 20 + pulse * 2, 25 + pulse * 2, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
 
   [-1, 1].forEach((side) => {
     context.fillStyle = color;
@@ -2219,7 +2225,6 @@ function drawMech(mech, walkAmount = mech.walkAmount || 0, timestamp = 0) {
   context.ellipse(2, 8, 17, 11, 0, 0, Math.PI * 2);
   context.fill();
 
-  drawReactorHeat(mech, timestamp, heatRatio);
   if (mech.boosting) {
     drawBoostFlames(timestamp, speedRatio);
   }
@@ -2410,6 +2415,7 @@ function drawMech(mech, walkAmount = mech.walkAmount || 0, timestamp = 0) {
     context.restore();
   }
 
+  drawReactorHeat(mech, timestamp, heatRatio);
   if (mech.overheated) {
     drawOverheatVents(timestamp);
   }
