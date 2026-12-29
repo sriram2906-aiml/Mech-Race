@@ -451,6 +451,14 @@ h1 {
   box-shadow: 0 18px 60px rgb(0 0 0 / 48%), 0 0 36px rgb(141 240 163 / 18%);
 }
 
+.game__results.is-failure .game__results-card {
+  border-color: rgb(238 101 84 / 58%);
+  background:
+    radial-gradient(ellipse at 50% 0, rgb(238 101 84 / 16%), transparent 58%),
+    linear-gradient(145deg, #281b1e, #101a20 72%);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 48%), 0 0 36px rgb(238 101 84 / 16%);
+}
+
 .game__results-eyebrow {
   margin: 0 0 8px;
   color: #83e6dc;
@@ -461,6 +469,11 @@ h1 {
 
 .game__results.is-victory .game__results-eyebrow {
   color: #8df0a3;
+}
+
+.game__results.is-failure .game__results-eyebrow,
+.game__results.is-failure h2 {
+  color: #ff9587;
 }
 
 .game__results h2 {
@@ -526,6 +539,12 @@ h1 {
   border-color: #8df0a3;
   background: #1d432f;
   color: #eaffee;
+}
+
+.game__results.is-failure .game__results-action {
+  border-color: #ee6554;
+  background: #482624;
+  color: #fff0ec;
 }
 
 .game__results-action:hover,

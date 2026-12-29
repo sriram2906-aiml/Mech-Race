@@ -782,6 +782,7 @@ function resetRace(totalLaps) {
   race.finished = false;
   hud.resultsPanel.hidden = true;
   hud.resultsPanel.classList.remove("is-victory");
+  hud.resultsPanel.classList.remove("is-failure");
   race.checkpointIndex = 0;
   race.previousProgress = 0;
   player.x = canvas.width / 2 - player.size / 2;
@@ -870,26 +871,39 @@ function formatRaceTime(milliseconds) {
 function showRaceResults() {
   const tutorialRun = race.totalLaps === 1;
   const playerWon = hud.position.textContent.startsWith("P1");
+  const playerLost =
+    hud.position.textContent === `P${rivals.length + 1} / ${rivals.length + 1}`;
   hud.resultsPanel.classList.toggle("is-victory", playerWon && !tutorialRun);
+  hud.resultsPanel.classList.toggle("is-failure", playerLost && !tutorialRun);
   hud.resultsEyebrow.textContent = tutorialRun
     ? "TUTORIAL COMPLETE"
     : playerWon
       ? "CHECKERED FLAG · FIRST PLACE"
+      : playerLost
+        ? "LAST PLACE · RACE FAILED"
       : "CHECKERED FLAG";
   hud.resultsTitle.textContent = tutorialRun
     ? "CIRCUIT CLEARED"
     : playerWon
       ? "VICTORY"
+      : playerLost
+        ? "GAME OVER"
       : "RACE COMPLETE";
   hud.resultsMessage.textContent = tutorialRun
     ? "You completed the beginner lap. Ready to take on the full three-lap race?"
     : playerWon
       ? "You took first place on Circuit 01. The arena is yours."
+      : playerLost
+        ? "The rivals claimed the podium. Reset and race again to fight for a place."
       : `You finished ${hud.position.textContent} on Circuit 01. Take another run and chase the podium.`;
   hud.resultsPosition.textContent = hud.position.textContent;
   hud.resultsTime.textContent = formatRaceTime(race.finishTime);
   hud.resultsLaps.textContent = `${race.totalLaps} ${race.totalLaps === 1 ? "lap" : "laps"}`;
-  hud.resultsAction.textContent = tutorialRun ? "Start full 3-lap race" : "Race again";
+  hud.resultsAction.textContent = tutorialRun
+    ? "Start full 3-lap race"
+    : playerLost
+      ? "Retry race"
+      : "Race again";
   hud.resultsPanel.hidden = false;
   hud.resultsAction.focus();
 }
