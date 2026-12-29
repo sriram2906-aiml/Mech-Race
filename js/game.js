@@ -503,6 +503,7 @@ function resetRace(totalLaps) {
   player.heat = 0;
   player.overheated = false;
   player.boosting = false;
+  player.hazardCooldown = 0;
   player.walkAmount = 0;
   player.walkCycle = 0;
   race.previousX = player.x + player.size / 2;
@@ -1398,6 +1399,33 @@ function drawTrackSafetyLights(timestamp) {
   context.restore();
 }
 
+function drawHazardZones(timestamp) {
+  trackHazards.forEach((hazard) => {
+    const active = isTrackHazardActive(hazard, timestamp);
+    const position = getTrackPosition(hazard.distance);
+    const color = active ? "#ff725d" : "#b77e55";
+    context.save();
+    context.translate(position.x, position.y);
+    context.rotate(position.angle);
+    context.globalAlpha = active ? 0.9 : 0.42;
+    context.shadowColor = color;
+    context.shadowBlur = active ? 10 : 3;
+    context.strokeStyle = color;
+    context.lineWidth = active ? 4 : 2;
+    context.setLineDash(active ? [5, 3] : [3, 6]);
+    context.beginPath();
+    context.moveTo(-33, 0);
+    context.lineTo(33, 0);
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = color;
+    context.font = "700 6px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.fillText(active ? "ARC SURGE" : "SURGE ZONE", 0, -6);
+    context.restore();
+  });
+}
+
 function drawArenaCore(timestamp) {
   const pulse = 0.72 + (Math.sin(timestamp / 420) + 1) * 0.14;
   context.save();
@@ -1490,6 +1518,7 @@ function drawCircuit(timestamp) {
   context.stroke();
   context.setLineDash([]);
   drawRaceCheckpoints();
+  drawHazardZones(timestamp);
 
   context.fillStyle = "#23472f";
   context.beginPath();
@@ -1739,9 +1768,69 @@ function drawMechs() {
   drawMech(player, player.walkAmount);
 }
 
+function drawMovingObstacles() {
+  movingHazards.forEach((hazard) => {
+    const centerX = hazard.x + hazard.size / 2;
+    const centerY = hazard.y + hazard.size / 2;
+    context.save();
+    context.translate(centerX, centerY);
+    context.rotate(hazard.angle);
+
+    context.fillStyle = "rgb(0 0 0 / 48%)";
+    context.beginPath();
+    context.ellipse(2, 8, 15, 8, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.save();
+    context.rotate(hazard.walkCycle * 0.8);
+    context.strokeStyle = `${hazard.accent}88`;
+    context.lineWidth = 2;
+    context.setLineDash([5, 4]);
+    context.beginPath();
+    context.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    context.restore();
+
+    context.fillStyle = "#26333a";
+    context.beginPath();
+    context.moveTo(-11, -4);
+    context.lineTo(-7, -10);
+    context.lineTo(7, -10);
+    context.lineTo(11, -4);
+    context.lineTo(9, 6);
+    context.lineTo(0, 10);
+    context.lineTo(-9, 6);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = hazard.color;
+    context.lineWidth = 2;
+    context.stroke();
+
+    context.fillStyle = hazard.color;
+    context.fillRect(-6, -7, 12, 3);
+    context.fillStyle = "#fff1bd";
+    context.fillRect(-4, -6, 8, 1);
+    context.fillStyle = "#111a20";
+    context.fillRect(-7, 2, 14, 4);
+    context.fillStyle = hazard.accent;
+    context.fillRect(-5, 3, 3, 2);
+    context.fillRect(2, 3, 3, 2);
+
+    context.shadowColor = hazard.accent;
+    context.shadowBlur = 8;
+    context.fillStyle = hazard.accent;
+    context.beginPath();
+    context.arc(0, -11, 2.5 + Math.sin(hazard.walkCycle * 3) * 0.5, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  });
+}
+
 function draw(timestamp) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   drawCircuit(timestamp);
+  drawMovingObstacles();
   drawMechs();
 }
 
