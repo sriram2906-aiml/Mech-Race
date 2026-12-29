@@ -867,6 +867,33 @@ function formatRaceTime(milliseconds) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${tenths % 10}`;
 }
 
+function showRaceResults() {
+  const tutorialRun = race.totalLaps === 1;
+  const playerWon = hud.position.textContent.startsWith("P1");
+  hud.resultsPanel.classList.toggle("is-victory", playerWon && !tutorialRun);
+  hud.resultsEyebrow.textContent = tutorialRun
+    ? "TUTORIAL COMPLETE"
+    : playerWon
+      ? "CHECKERED FLAG · FIRST PLACE"
+      : "CHECKERED FLAG";
+  hud.resultsTitle.textContent = tutorialRun
+    ? "CIRCUIT CLEARED"
+    : playerWon
+      ? "VICTORY"
+      : "RACE COMPLETE";
+  hud.resultsMessage.textContent = tutorialRun
+    ? "You completed the beginner lap. Ready to take on the full three-lap race?"
+    : playerWon
+      ? "You took first place on Circuit 01. The arena is yours."
+      : `You finished ${hud.position.textContent} on Circuit 01. Take another run and chase the podium.`;
+  hud.resultsPosition.textContent = hud.position.textContent;
+  hud.resultsTime.textContent = formatRaceTime(race.finishTime);
+  hud.resultsLaps.textContent = `${race.totalLaps} ${race.totalLaps === 1 ? "lap" : "laps"}`;
+  hud.resultsAction.textContent = tutorialRun ? "Start full 3-lap race" : "Race again";
+  hud.resultsPanel.hidden = false;
+  hud.resultsAction.focus();
+}
+
 function traceTrackPath(points) {
   context.beginPath();
   context.moveTo(points[0].x, points[0].y);
@@ -1016,6 +1043,8 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
           ? race.totalLaps * trackLength
           : (race.currentLap - 1) * trackLength + playerProgress,
         player: true,
+        finished: race.finished,
+        finishTime: race.finishTime,
       },
       ...rivals.map((rival) => {
         const progress =
@@ -1027,10 +1056,20 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
               ? (rival.currentLap - 1) * trackLength + progress
               : progress - trackLength,
           player: false,
+          finished: rival.finished,
+          finishTime: rival.finishTime,
         };
       }),
     ];
-    racers.sort((first, second) => second.distance - first.distance);
+    racers.sort((first, second) => {
+      if (first.finished !== second.finished) {
+        return first.finished ? -1 : 1;
+      }
+      if (first.finished) {
+        return first.finishTime - second.finishTime;
+      }
+      return second.distance - first.distance;
+    });
     hud.position.textContent = `P${racers.findIndex((racer) => racer.player) + 1} / ${racers.length}`;
   }
   hud.speed.textContent = String(Math.round(Math.abs(player.forwardSpeed) * (240 / player.maxSpeed)));
@@ -1070,6 +1109,9 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
     hud.status.textContent = "READY • CROSS THE START LINE TO BEGIN";
   }
   updateObjectiveStatus();
+  if (race.finished && hud.resultsPanel.hidden) {
+    showRaceResults();
+  }
 }
 
 function shortestAngleDifference(target, current) {
@@ -1265,6 +1307,7 @@ function updateRival(rival, deltaSeconds, timestamp) {
     } else if (rival.checkpointIndex >= checkpointDistances.length) {
       if (rival.currentLap >= race.totalLaps) {
         rival.finished = true;
+        rival.finishTime = timestamp - race.startedAt;
         rival.forwardSpeed = 0;
         rival.velocityX = 0;
         rival.velocityY = 0;
