@@ -394,6 +394,7 @@ h1 {
 
 .game__stat--emp output {
   color: #b8fff5;
+  font-size: 0.78rem;
 }
 
 .game__stat--emp.is-ready output {

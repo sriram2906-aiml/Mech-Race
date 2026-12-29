@@ -1191,8 +1191,8 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
     ? "GRID"
     : player.empNoticeTime > 0
       ? player.empTargets > 0
-        ? `PULSE · ${player.empTargets} OFFLINE`
-        : "PULSE · NO TARGETS"
+        ? `${player.empTargets} OFFLINE`
+        : "NO TARGET"
       : player.empCooldown > 0
         ? `RECHARGE ${Math.ceil(player.empCooldown)}s`
         : "READY · E";
