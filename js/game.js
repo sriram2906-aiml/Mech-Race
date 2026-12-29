@@ -354,7 +354,6 @@ async function enableAudio() {
   const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextConstructor) {
     hud.audioStatus.textContent = "Audio is not supported by this browser.";
-    hud.audioToggle.disabled = true;
     return;
   }
 
@@ -2251,6 +2250,7 @@ function gameLoop(timestamp) {
   previousFrameTime = timestamp;
 
   update(deltaSeconds, timestamp);
+  updateAudio();
   draw(timestamp);
   window.requestAnimationFrame(gameLoop);
 }
