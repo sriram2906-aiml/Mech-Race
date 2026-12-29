@@ -357,6 +357,8 @@ function update(deltaSeconds, timestamp) {
   const newCenterX = player.x + player.size / 2;
   const newCenterY = player.y + player.size / 2;
   const surfaceAfterMove = getNearestTrackPosition(newCenterX, newCenterY);
+  const raceProgress =
+    (surfaceAfterMove.progress - finishLineProgress + trackLength) % trackLength;
   const crossedStartLine =
     race.previousX >= finishLine.x &&
     newCenterX < finishLine.x &&
