@@ -2,8 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#07130f">
+    <meta name="description" content="Race walking mechs around the Neon Mech Circuit. Manage boost heat, use tactical EMP, and battle rival pilots.">
     <title>Neon Mech Circuit</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="js/game.js" defer></script>
@@ -173,6 +174,30 @@
           </div>
         </section>
       </div>
+      <section class="game__touch-controls" aria-label="Touch racing controls">
+        <div class="game__touch-group">
+          <span>Steer</span>
+          <div class="game__touch-buttons">
+            <button type="button" data-drive-key="ArrowLeft" aria-label="Steer left" aria-pressed="false">LEFT</button>
+            <button type="button" data-drive-key="ArrowRight" aria-label="Steer right" aria-pressed="false">RIGHT</button>
+          </div>
+        </div>
+        <div class="game__touch-group">
+          <span>Drive</span>
+          <div class="game__touch-buttons">
+            <button type="button" data-drive-key="ArrowDown" aria-label="Brake" aria-pressed="false">BRAKE</button>
+            <button type="button" data-drive-key="ArrowUp" aria-label="Accelerate" aria-pressed="false">ACCEL</button>
+          </div>
+        </div>
+        <div class="game__touch-group game__touch-group--actions">
+          <span>Systems</span>
+          <div class="game__touch-buttons">
+            <button type="button" data-drive-key="Shift" aria-label="Hold to boost" aria-pressed="false">BOOST</button>
+            <button type="button" data-drive-action="emp">EMP</button>
+            <button type="button" data-drive-action="restart">RESTART</button>
+          </div>
+        </div>
+      </section>
       <p class="game__hint">Click the arena to focus it <span aria-hidden="true">·</span> Press R to instantly restart <span aria-hidden="true">·</span> Hold SHIFT + UP / W to boost; release SHIFT and cool below 30% after overheating</p>
     </main>
   </body>
