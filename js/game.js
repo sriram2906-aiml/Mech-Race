@@ -11,6 +11,13 @@ const hud = {
   heatMeter: document.querySelector("#heat-meter"),
   heatFill: document.querySelector("#heat-meter span"),
   boost: document.querySelector("#boost-state"),
+  tutorialPanel: document.querySelector("#tutorial-panel"),
+  tutorialStep: document.querySelector("#tutorial-step"),
+  tutorialTitle: document.querySelector("#tutorial-title"),
+  tutorialInstructions: document.querySelector("#tutorial-instructions"),
+  tutorialProgress: document.querySelector("#tutorial-progress"),
+  tutorialProgressFill: document.querySelector("#tutorial-progress span"),
+  tutorialAction: document.querySelector("#tutorial-action"),
 };
 
 const player = {
@@ -49,7 +56,7 @@ const player = {
 
 const race = {
   currentLap: 0,
-  totalLaps: 3,
+  totalLaps: 1,
   startedAt: null,
   lapStartedAt: null,
   finishTime: null,
@@ -58,6 +65,33 @@ const race = {
   previousProgress: 0,
   previousX: player.x + player.size / 2,
 };
+const tutorial = {
+  active: true,
+  completed: false,
+  step: 0,
+};
+const tutorialSteps = [
+  {
+    title: "Launch from the grid",
+    instructions: "Hold UP / W to accelerate across the checkered start line.",
+  },
+  {
+    title: "Steer through the gates",
+    instructions: "Use LEFT / A and RIGHT / D to follow the green checkpoint gates.",
+  },
+  {
+    title: "Brake into the bend",
+    instructions: "While moving, hold DOWN / S to slow before steering through a corner.",
+  },
+  {
+    title: "Use a heat-limited boost",
+    instructions: "On a straight, hold SHIFT + UP / W. Release SHIFT to cool the reactor.",
+  },
+  {
+    title: "Complete the lap",
+    instructions: "Stay on asphalt, pass every remaining gate, and cross the finish line.",
+  },
+];
 const finishLine = { x: 320, y: 310, halfWidth: 42 };
 
 const trackWaypoints = [

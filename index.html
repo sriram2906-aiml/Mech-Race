@@ -15,6 +15,23 @@
         <h1>Neon Mech Circuit</h1>
         <p class="game__instructions">UP / W accelerate · DOWN / S brake or reverse · LEFT / A and RIGHT / D steer · SHIFT boost</p>
       </header>
+      <section class="game__tutorial" id="tutorial-panel" aria-label="Racing tutorial">
+        <div class="game__tutorial-copy">
+          <span id="tutorial-step">STEP 1 / 5</span>
+          <h2 id="tutorial-title">Launch from the grid</h2>
+          <p id="tutorial-instructions">Hold UP / W to accelerate across the checkered start line.</p>
+          <div
+            class="game__tutorial-progress"
+            id="tutorial-progress"
+            role="progressbar"
+            aria-label="Tutorial progress"
+            aria-valuemin="0"
+            aria-valuemax="5"
+            aria-valuenow="0"
+          ><span></span></div>
+        </div>
+        <button class="game__tutorial-button" id="tutorial-action" type="button">Skip tutorial · full race</button>
+      </section>
       <section class="game__hud" aria-label="Race telemetry">
         <div class="game__stat">
           <span>Lap</span>

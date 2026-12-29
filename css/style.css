@@ -54,6 +54,71 @@ h1 {
   font-size: clamp(0.95rem, 2vw, 1.05rem);
 }
 
+.game__tutorial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgb(141 240 163 / 24%);
+  border-radius: 12px;
+  background: linear-gradient(110deg, rgb(17 48 34 / 94%), rgb(12 29 24 / 94%));
+}
+
+.game__tutorial-copy > span {
+  color: #8df0a3;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.game__tutorial h2 {
+  margin: 4px 0;
+  font-size: 1rem;
+}
+
+.game__tutorial p {
+  margin: 0;
+  color: #b6c8bd;
+  font-size: 0.85rem;
+}
+
+.game__tutorial-progress {
+  height: 5px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #193329;
+}
+
+.game__tutorial-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #8df0a3;
+  transition: width 180ms ease;
+}
+
+.game__tutorial-button {
+  padding: 9px 12px;
+  border: 1px solid rgb(141 240 163 / 30%);
+  border-radius: 8px;
+  background: #15291f;
+  color: #dff3e3;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.game__tutorial-button:hover,
+.game__tutorial-button:focus-visible {
+  border-color: #8df0a3;
+  background: #203d2c;
+}
+
 .game__hud {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -176,5 +241,9 @@ h1 {
 @media (max-width: 440px) {
   .game__hud {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .game__tutorial {
+    grid-template-columns: 1fr;
   }
 }
