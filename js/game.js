@@ -2136,15 +2136,15 @@ function drawReactorHeat(mech, timestamp, heatRatio) {
   }
 
   const overheat = mech.overheated;
-  const pulse = 0.72 + (Math.sin(timestamp * 0.014) + 1) * 0.14;
+  const pulse = 0.65 + (Math.sin(timestamp * 0.014) + 1) * 0.18;
   const heat = Math.max(0, Math.min(1, (heatRatio - 0.62) / 0.38));
   const color = overheat ? "#ff5147" : "#ff9d4d";
   context.save();
-  context.globalAlpha = (0.18 + heat * 0.25) * pulse;
+  context.globalAlpha = (0.32 + heat * 0.3) * pulse;
   context.strokeStyle = color;
-  context.lineWidth = overheat ? 1.8 : 1.2;
+  context.lineWidth = overheat ? 2.5 : 1.5;
   context.shadowColor = color;
-  context.shadowBlur = overheat ? 12 : 7;
+  context.shadowBlur = overheat ? 18 : 9;
   context.beginPath();
   context.ellipse(0, 1, 17 + pulse * 2, 22 + pulse * 2, 0, 0, Math.PI * 2);
   context.stroke();
@@ -2157,23 +2157,28 @@ function drawReactorHeat(mech, timestamp, heatRatio) {
 
   [-1, 1].forEach((side) => {
     context.fillStyle = color;
+    context.shadowBlur = overheat ? 12 : 6;
     context.beginPath();
-    context.arc(side * 6, 10, 1.4 + pulse * 0.5, 0, Math.PI * 2);
+    context.arc(side * 6, 10, overheat ? 2.2 + pulse * 0.5 : 1.4 + pulse * 0.5, 0, Math.PI * 2);
     context.fill();
   });
 
   if (overheat) {
-    context.globalAlpha = 0.65 + pulse * 0.25;
+    context.globalAlpha = 0.8 + pulse * 0.2;
+    context.fillStyle = "#301b1b";
+    context.beginPath();
+    context.arc(0, -30, 5.2, 0, Math.PI * 2);
+    context.fill();
     context.fillStyle = "#e9433c";
     context.beginPath();
-    context.moveTo(0, -30);
-    context.lineTo(4, -23);
-    context.lineTo(-4, -23);
+    context.moveTo(0, -36);
+    context.lineTo(5, -27);
+    context.lineTo(-5, -27);
     context.closePath();
     context.fill();
     context.fillStyle = "#fff4df";
-    context.fillRect(-0.7, -27, 1.4, 2.1);
-    context.fillRect(-0.7, -24.4, 1.4, 1);
+    context.fillRect(-0.8, -33, 1.6, 3.2);
+    context.fillRect(-0.8, -28.8, 1.6, 1.3);
   }
   context.restore();
 }
@@ -2181,17 +2186,27 @@ function drawReactorHeat(mech, timestamp, heatRatio) {
 function drawOverheatVents(timestamp) {
   context.save();
   context.globalCompositeOperation = "lighter";
-  for (let index = 0; index < 4; index += 1) {
-    const phase = (timestamp * 0.0011 + index * 0.29) % 1;
-    const side = index % 2 === 0 ? -1 : 1;
-    const drift = Math.sin(timestamp * 0.005 + index * 1.7) * (1 + phase * 2);
-    context.globalAlpha = (1 - phase) * 0.72;
-    context.fillStyle = index % 2 === 0 ? "#ff6d4e" : "#ffd18a";
+  for (let sideIndex = 0; sideIndex < 2; sideIndex += 1) {
+    const side = sideIndex === 0 ? -1 : 1;
+    const phase = (timestamp * 0.0011 + sideIndex * 0.41) % 1;
+    const drift = Math.sin(timestamp * 0.005 + sideIndex * 1.7) * (1 + phase * 2.5);
+    context.globalAlpha = 0.55 + (1 - phase) * 0.35;
+    context.strokeStyle = "#ff805b";
+    context.lineWidth = 1.5 + phase;
+    context.shadowColor = "#ff5a42";
+    context.shadowBlur = 8;
+    context.beginPath();
+    context.moveTo(side * 5, 11);
+    context.quadraticCurveTo(side * 8 + drift, 16 + phase * 3, side * 6 + drift, 21 + phase * 5);
+    context.stroke();
+
+    context.globalAlpha = (1 - phase) * 0.85;
+    context.fillStyle = sideIndex === 0 ? "#ff6d4e" : "#ffd18a";
     context.beginPath();
     context.arc(
-      side * (5 + phase * 2) + drift,
-      12 + phase * 9,
-      0.8 + phase * 1.3,
+      side * (6 + phase * 2) + drift,
+      17 + phase * 10,
+      1.2 + phase * 2,
       0,
       Math.PI * 2,
     );
