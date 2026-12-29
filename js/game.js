@@ -1413,7 +1413,7 @@ function updateRival(rival, deltaSeconds, timestamp) {
   const curveSeverity = Math.abs(shortestAngleDifference(curveAhead.angle, curveStart.angle));
   const targetSpeed =
     rival.maxSpeed *
-    (rival.finished ? 0.42 : 1) *
+    (rival.finished ? 0.82 : 1) *
     (1 - Math.min(0.32, curveSeverity * 0.2));
 
   const playerPosition = getNearestTrackPosition(
