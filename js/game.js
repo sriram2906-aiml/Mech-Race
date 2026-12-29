@@ -219,6 +219,8 @@ const treeColliders = arenaTrees.map(({ x, y, scale }) => ({
 }));
 
 const pressedKeys = new Set();
+const touchKeys = new Set();
+const touchPointers = new Map();
 const movementKeys = new Set([
   "ArrowUp",
   "ArrowDown",
@@ -826,6 +828,7 @@ function updateObjectiveStatus() {
 
 function resetRace(totalLaps) {
   pressedKeys.clear();
+  clearTouchControls();
   hud.tutorialPanel.hidden = !tutorial.active;
   race.currentLap = 0;
   race.totalLaps = totalLaps;
@@ -1709,20 +1712,20 @@ function update(deltaSeconds, timestamp) {
     body.impactCooldown = Math.max(0, body.impactCooldown - deltaSeconds);
   });
   const acceleratePressed =
-    pressedKeys.has("ArrowUp") || pressedKeys.has("w");
+    isControlPressed("ArrowUp") || isControlPressed("w");
   const brakePressed =
-    pressedKeys.has("ArrowDown") || pressedKeys.has("s");
+    isControlPressed("ArrowDown") || isControlPressed("s");
   const throttle = brakePressed ? -1 : acceleratePressed ? 1 : 0;
   player.isAccelerating = acceleratePressed && !brakePressed && !race.finished;
   const speedBeforeControl = Math.max(0, player.forwardSpeed);
   const steering =
-    Number(pressedKeys.has("ArrowRight") || pressedKeys.has("d")) -
-    Number(pressedKeys.has("ArrowLeft") || pressedKeys.has("a"));
+    Number(isControlPressed("ArrowRight") || isControlPressed("d")) -
+    Number(isControlPressed("ArrowLeft") || isControlPressed("a"));
   const centerX = player.x + player.size / 2;
   const centerY = player.y + player.size / 2;
   const surfaceBeforeMove = getNearestTrackPosition(centerX, centerY);
   const onTrack = surfaceBeforeMove.distance <= 34;
-  const boostHeld = pressedKeys.has("Shift");
+  const boostHeld = isControlPressed("Shift");
   const boostRequested = boostHeld && throttle > 0 && !race.finished;
   updateBoostHeat(player, boostRequested, boostHeld, deltaSeconds);
 
