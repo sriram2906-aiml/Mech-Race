@@ -18,9 +18,46 @@ const player = {
   accent: "#ffd27a",
 };
 
-const rivals = [
-  { orbit: -0.75, speed: 0.72, walkCycle: 0, color: "#548eb7", accent: "#85e9e1", scale: 0.88, size: 34 },
-  { orbit: 2.85, speed: 0.58, walkCycle: 1.8, color: "#8970b8", accent: "#e3a8ff", scale: 0.88, size: 34 },
+const trackWaypoints = [
+  { x: 180, y: 318 },
+  { x: 119, y: 316 },
+  { x: 84, y: 290 },
+  { x: 77, y: 249 },
+  { x: 91, y: 212 },
+  { x: 122, y: 187 },
+  { x: 165, y: 181 },
+  { x: 208, y: 192 },
+  { x: 239, y: 198 },
+  { x: 262, y: 185 },
+  { x: 268, y: 162 },
+  { x: 255, y: 141 },
+  { x: 231, y: 124 },
+  { x: 207, y: 109 },
+  { x: 215, y: 91 },
+  { x: 247, y: 77 },
+  { x: 300, y: 72 },
+  { x: 363, y: 73 },
+  { x: 416, y: 78 },
+  { x: 444, y: 94 },
+  { x: 447, y: 114 },
+  { x: 428, y: 134 },
+  { x: 405, y: 153 },
+  { x: 398, y: 174 },
+  { x: 414, y: 192 },
+  { x: 442, y: 195 },
+  { x: 470, y: 182 },
+  { x: 504, y: 176 },
+  { x: 532, y: 188 },
+  { x: 550, y: 214 },
+  { x: 552, y: 249 },
+  { x: 536, y: 280 },
+  { x: 509, y: 302 },
+  { x: 474, y: 315 },
+  { x: 432, y: 319 },
+  { x: 388, y: 314 },
+  { x: 344, y: 309 },
+  { x: 299, y: 311 },
+  { x: 250, y: 318 },
 ];
 
 const pressedKeys = new Set();
@@ -34,6 +71,101 @@ const movementKeys = new Set([
   "s",
   "d",
 ]);
+
+function sampleClosedTrack(waypoints, stepsPerSegment = 8) {
+  const samples = [];
+  for (let index = 0; index < waypoints.length; index += 1) {
+    const previous = waypoints[(index - 1 + waypoints.length) % waypoints.length];
+    const start = waypoints[index];
+    const end = waypoints[(index + 1) % waypoints.length];
+    const next = waypoints[(index + 2) % waypoints.length];
+
+    for (let step = 0; step < stepsPerSegment; step += 1) {
+      const t = step / stepsPerSegment;
+      const tSquared = t * t;
+      const tCubed = tSquared * t;
+      const interpolate = (a, b, c, d) =>
+        0.5 *
+        (2 * b +
+          (-a + c) * t +
+          (2 * a - 5 * b + 4 * c - d) * tSquared +
+          (-a + 3 * b - 3 * c + d) * tCubed);
+
+      samples.push({
+        x: interpolate(previous.x, start.x, end.x, next.x),
+        y: interpolate(previous.y, start.y, end.y, next.y),
+      });
+    }
+  }
+  return samples;
+}
+
+const trackSamples = sampleClosedTrack(trackWaypoints);
+const trackSegmentLengths = trackSamples.map((point, index) => {
+  const next = trackSamples[(index + 1) % trackSamples.length];
+  return Math.hypot(next.x - point.x, next.y - point.y);
+});
+const trackLength = trackSegmentLengths.reduce((total, length) => total + length, 0);
+const rivals = [
+  { distance: 270, speed: 76, walkCycle: 0, color: "#548eb7", accent: "#85e9e1", scale: 0.88, size: 34 },
+  { distance: 920, speed: 62, walkCycle: 1.8, color: "#8970b8", accent: "#e3a8ff", scale: 0.88, size: 34 },
+];
+
+function getTrackPosition(distance) {
+  let remaining = ((distance % trackLength) + trackLength) % trackLength;
+  for (let index = 0; index < trackSamples.length; index += 1) {
+    const segmentLength = trackSegmentLengths[index];
+    if (remaining <= segmentLength) {
+      const start = trackSamples[index];
+      const end = trackSamples[(index + 1) % trackSamples.length];
+      const progress = remaining / segmentLength;
+      return {
+        x: start.x + (end.x - start.x) * progress,
+        y: start.y + (end.y - start.y) * progress,
+        angle: Math.atan2(end.y - start.y, end.x - start.x) + Math.PI / 2,
+      };
+    }
+    remaining -= segmentLength;
+  }
+  return trackSamples[0];
+}
+
+function traceTrackPath(points) {
+  context.beginPath();
+  context.moveTo(points[0].x, points[0].y);
+  for (let index = 1; index < points.length; index += 1) {
+    context.lineTo(points[index].x, points[index].y);
+  }
+  context.closePath();
+}
+
+function offsetTrack(points, offset) {
+  return points.map((point, index) => {
+    const previous = points[(index - 1 + points.length) % points.length];
+    const next = points[(index + 1) % points.length];
+    const tangentX = next.x - previous.x;
+    const tangentY = next.y - previous.y;
+    const tangentLength = Math.hypot(tangentX, tangentY) || 1;
+    return {
+      x: point.x - (tangentY / tangentLength) * offset,
+      y: point.y + (tangentX / tangentLength) * offset,
+    };
+  });
+}
+
+function drawKerb(points) {
+  context.setLineDash([12, 10]);
+  context.lineWidth = 5;
+  context.lineDashOffset = 0;
+  context.strokeStyle = "#f3eee0";
+  traceTrackPath(points);
+  context.stroke();
+  context.lineDashOffset = 11;
+  context.strokeStyle = "#e96356";
+  traceTrackPath(points);
+  context.stroke();
+  context.setLineDash([]);
+}
 
 window.addEventListener("keydown", (event) => {
   if (!canvas.matches(":focus")) {
@@ -105,14 +237,12 @@ function update(deltaSeconds) {
   }
 
   rivals.forEach((rival) => {
-    rival.orbit += rival.speed * deltaSeconds;
+    rival.distance = (rival.distance + rival.speed * deltaSeconds) % trackLength;
     rival.walkCycle += deltaSeconds * 8;
-    rival.x = 320 + Math.cos(rival.orbit) * 211 - rival.size / 2;
-    rival.y = 200 + Math.sin(rival.orbit) * 114 - rival.size / 2;
-    rival.angle = Math.atan2(
-      Math.cos(rival.orbit) * 114,
-      -Math.sin(rival.orbit) * 211,
-    ) + Math.PI / 2;
+    const position = getTrackPosition(rival.distance);
+    rival.x = position.x - rival.size / 2;
+    rival.y = position.y - rival.size / 2;
+    rival.angle = position.angle;
   });
 }
 
@@ -183,45 +313,25 @@ function drawCircuit() {
   context.shadowColor = "rgb(0 0 0 / 45%)";
   context.shadowBlur = 18;
   context.shadowOffsetY = 8;
-  context.beginPath();
-  context.ellipse(320, 200, 272, 160, 0, 0, Math.PI * 2);
-  context.ellipse(320, 200, 137, 70, 0, 0, Math.PI * 2, true);
-  context.fillStyle = "#323b3b";
-  context.fill("evenodd");
+  traceTrackPath(trackSamples);
+  context.strokeStyle = "#a9b2a5";
+  context.lineWidth = 88;
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  context.stroke();
+  context.shadowColor = "transparent";
+  context.shadowBlur = 0;
+  traceTrackPath(trackSamples);
+  context.strokeStyle = "#323b3b";
+  context.lineWidth = 78;
+  context.stroke();
   context.restore();
 
-  context.beginPath();
-  context.ellipse(320, 200, 272, 160, 0, 0, Math.PI * 2);
-  context.strokeStyle = "#a9b2a5";
-  context.lineWidth = 2;
-  context.stroke();
-  context.beginPath();
-  context.ellipse(320, 200, 137, 70, 0, 0, Math.PI * 2);
-  context.stroke();
+  drawKerb(offsetTrack(trackSamples, 39));
+  drawKerb(offsetTrack(trackSamples, -39));
 
-  context.setLineDash([13, 11]);
-  context.lineWidth = 9;
-  context.lineDashOffset = 0;
-  context.strokeStyle = "#f3eee0";
-  context.beginPath();
-  context.ellipse(320, 200, 267, 155, 0, 0, Math.PI * 2);
-  context.stroke();
-  context.beginPath();
-  context.ellipse(320, 200, 142, 75, 0, 0, Math.PI * 2);
-  context.stroke();
-  context.lineDashOffset = 12;
-  context.strokeStyle = "#e96356";
-  context.beginPath();
-  context.ellipse(320, 200, 267, 155, 0, 0, Math.PI * 2);
-  context.stroke();
-  context.beginPath();
-  context.ellipse(320, 200, 142, 75, 0, 0, Math.PI * 2);
-  context.stroke();
-  context.setLineDash([]);
-
-  context.beginPath();
-  context.ellipse(320, 200, 213, 116, 0, 0, Math.PI * 2);
   context.setLineDash([8, 11]);
+  traceTrackPath(trackSamples);
   context.strokeStyle = "rgb(230 236 218 / 52%)";
   context.lineWidth = 2;
   context.stroke();
@@ -249,10 +359,14 @@ function drawCircuit() {
   context.fill();
 
   context.fillStyle = "#f4f0e2";
-  context.fillRect(306, 346, 28, 8);
-  context.fillStyle = "#26312d";
-  for (let stripe = 0; stripe < 4; stripe += 1) {
-    context.fillRect(306 + stripe * 7, 346, 4, 8);
+  context.fillRect(315, 269, 10, 82);
+  for (let row = 0; row < 10; row += 1) {
+    for (let column = 0; column < 2; column += 1) {
+      if ((row + column) % 2 === 0) {
+        context.fillStyle = "#26312d";
+        context.fillRect(315 + column * 5, 269 + row * 8, 5, 8);
+      }
+    }
   }
 
   context.fillStyle = "#263a32";
