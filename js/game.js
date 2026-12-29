@@ -20,6 +20,14 @@ const hud = {
   tutorialAction: document.querySelector("#tutorial-action"),
   objectiveLaps: document.querySelector("#objective-laps"),
   objectiveStatus: document.querySelector("#objective-status"),
+  lapProgress: document.querySelector("#lap-progress"),
+  lapProgressFill: document.querySelector("#lap-progress span"),
+  lapProgressReadout: document.querySelector("#lap-progress-readout"),
+  checkpoints: [
+    document.querySelector("#checkpoint-1"),
+    document.querySelector("#checkpoint-2"),
+    document.querySelector("#checkpoint-3"),
+  ],
 };
 
 const player = {
@@ -704,7 +712,7 @@ window.addEventListener("keyup", (event) => {
 
 canvas.addEventListener("blur", () => pressedKeys.clear());
 
-function updateRaceHud(timestamp, onTrack, inSurgeZone) {
+function updateRaceHud(timestamp, onTrack, inSurgeZone, loopProgress) {
   const elapsed = race.startedAt === null
     ? 0
     : race.finished
@@ -712,6 +720,43 @@ function updateRaceHud(timestamp, onTrack, inSurgeZone) {
       : timestamp - race.startedAt;
 
   hud.lap.textContent = race.currentLap ? `${race.currentLap} / ${race.totalLaps}` : "READY";
+  const raceProgress = race.finished
+    ? 1
+    : race.startedAt === null
+      ? 0
+      : ((race.currentLap - 1 + loopProgress) / race.totalLaps);
+  const progressPercent = Math.round(Math.max(0, Math.min(1, raceProgress)) * 100);
+  hud.lapProgress.setAttribute("aria-valuenow", String(progressPercent));
+  hud.lapProgressFill.style.width = `${progressPercent}%`;
+  hud.lapProgressReadout.textContent = race.finished
+    ? "FINISH · 100% COMPLETE"
+    : race.startedAt === null
+      ? "GRID · 0% COMPLETE"
+      : `LAP ${race.currentLap}/${race.totalLaps} · ${progressPercent}% RACE`;
+  hud.checkpoints.forEach((checkpoint, index) => {
+    const passed = race.finished || (race.startedAt !== null && index < race.checkpointIndex);
+    const current =
+      race.startedAt !== null &&
+      !race.finished &&
+      index === race.checkpointIndex;
+    checkpoint.classList.toggle("is-complete", passed);
+    checkpoint.classList.toggle("is-current", current);
+    checkpoint.setAttribute(
+      "aria-label",
+      passed
+        ? `Checkpoint ${index + 1} passed this lap`
+        : current
+          ? `Next checkpoint ${index + 1}`
+          : race.startedAt === null
+            ? `Checkpoint ${index + 1} awaiting start`
+            : `Checkpoint ${index + 1} ahead`,
+    );
+    if (current) {
+      checkpoint.setAttribute("aria-current", "step");
+    } else {
+      checkpoint.removeAttribute("aria-current");
+    }
+  });
   if (race.startedAt === null) {
     hud.position.textContent = "GRID";
   } else {
@@ -1334,6 +1379,7 @@ function update(deltaSeconds, timestamp) {
     timestamp,
     surfaceAfterMove.distance <= 34,
     activeHazard !== null,
+    raceProgress / trackLength,
   );
 }
 

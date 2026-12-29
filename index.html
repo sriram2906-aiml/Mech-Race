@@ -56,6 +56,26 @@
         </div>
         <p class="game__objective-status" id="objective-status" role="status" aria-live="polite">Next: cross the checkered start line to begin.</p>
       </section>
+      <section class="game__lap-tracker" aria-label="Race loop and checkpoint progress">
+        <div class="game__lap-tracker-heading">
+          <h2>Race loop</h2>
+          <output id="lap-progress-readout">GRID · 0% COMPLETE</output>
+        </div>
+        <div
+          class="game__lap-progress"
+          id="lap-progress"
+          role="progressbar"
+          aria-label="Full race progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        ><span></span></div>
+        <ol class="game__checkpoint-list" aria-label="Checkpoint status">
+          <li id="checkpoint-1" aria-label="Checkpoint 1 awaiting start">CP 01</li>
+          <li id="checkpoint-2" aria-label="Checkpoint 2 awaiting start">CP 02</li>
+          <li id="checkpoint-3" aria-label="Checkpoint 3 awaiting start">CP 03</li>
+        </ol>
+      </section>
       <section class="game__hud" aria-label="Race telemetry">
         <div class="game__stat">
           <span>Lap</span>
