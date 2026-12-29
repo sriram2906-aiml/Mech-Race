@@ -781,6 +781,9 @@ function updateRival(rival, deltaSeconds, timestamp) {
 
   const lookAhead = 34 + Math.max(0, rival.forwardSpeed) * 0.24;
   const target = getTrackPosition(rival.distance + lookAhead);
+  const avoidanceOffset = getRivalAvoidanceOffset(rival.distance, lookAhead + 70);
+  target.x += Math.cos(target.angle) * avoidanceOffset;
+  target.y += Math.sin(target.angle) * avoidanceOffset;
   const desiredAngle = Math.atan2(target.y - centerY, target.x - centerX) + Math.PI / 2;
   const angleError = shortestAngleDifference(desiredAngle, rival.angle);
   const curveStart = getTrackPosition(rival.distance + 28);
@@ -1088,6 +1091,12 @@ function resolveArenaCollisions() {
   for (let pass = 0; pass < 2; pass += 1) {
     bodies.forEach((body) => {
       treeColliders.forEach((tree) => resolveBodyAgainstCircle(body, tree));
+      trackObstacles.forEach((obstacle) => {
+        resolveBodyAgainstCircle(body, {
+          ...getTrackObstaclePosition(obstacle),
+          radius: obstacle.radius,
+        });
+      });
       resolveBodyAgainstRectangle(body, grandstand);
       resolveBodyAgainstRectangle(body, pitBuilding);
     });
@@ -1431,6 +1440,35 @@ function drawTrackSafetyLights(timestamp) {
   context.restore();
 }
 
+function drawTrackObstacles() {
+  trackObstacles.forEach((obstacle) => {
+    const position = getTrackObstaclePosition(obstacle);
+    context.save();
+    context.translate(position.x, position.y);
+    context.rotate(position.angle);
+    context.fillStyle = "rgb(0 0 0 / 48%)";
+    context.beginPath();
+    context.ellipse(2, 4, 9, 5, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#182329";
+    context.beginPath();
+    context.ellipse(0, 3, 8, 4, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = obstacle.color;
+    context.beginPath();
+    context.moveTo(0, -8);
+    context.lineTo(5, 3);
+    context.lineTo(-5, 3);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#fff1bd";
+    context.fillRect(-3, -1, 6, 2);
+    context.fillStyle = "#27353b";
+    context.fillRect(-7, 4, 14, 2);
+    context.restore();
+  });
+}
+
 function drawHazardZones(timestamp) {
   trackHazards.forEach((hazard) => {
     const active = isTrackHazardActive(hazard, timestamp);
@@ -1551,6 +1589,7 @@ function drawCircuit(timestamp) {
   context.setLineDash([]);
   drawRaceCheckpoints();
   drawHazardZones(timestamp);
+  drawTrackObstacles();
 
   context.fillStyle = "#23472f";
   context.beginPath();
