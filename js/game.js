@@ -343,9 +343,9 @@ function renderTutorial() {
     ? "TUTORIAL COMPLETE"
     : `STEP ${tutorial.step + 1} / ${tutorialSteps.length}`;
   hud.tutorialTitle.textContent = completed ? "You cleared the circuit" : step.title;
-  hud.tutorialInstructions = completed
-    ? (hud.tutorialInstructions.textContent = "You are ready for a full three-lap race.")
-    : (hud.tutorialInstructions.textContent = step.instructions);
+  hud.tutorialInstructions.textContent = completed
+    ? "You are ready for a full three-lap race."
+    : step.instructions;
   hud.tutorialProgress.setAttribute("aria-valuenow", String(progress));
   hud.tutorialProgressFill.style.width = `${(progress / tutorialSteps.length) * 100}%`;
   hud.tutorialAction.textContent = completed
@@ -392,10 +392,32 @@ function advanceTutorial() {
   renderTutorial();
 }
 
+function updateTutorial(throttle, speedBeforeControl) {
+  if (!tutorial.active) {
+    return;
+  }
+  if (tutorial.step === 0 && race.startedAt !== null) {
+    advanceTutorial();
+  } else if (tutorial.step === 1 && race.checkpointIndex > 0) {
+    advanceTutorial();
+  } else if (
+    tutorial.step === 2 &&
+    throttle < 0 &&
+    speedBeforeControl > 25 &&
+    player.forwardSpeed < speedBeforeControl - 8
+  ) {
+    advanceTutorial();
+  } else if (tutorial.step === 3 && player.boosting) {
+    advanceTutorial();
+  } else if (tutorial.step === 4 && race.finished) {
+    advanceTutorial();
+  }
+}
+
 hud.tutorialAction.addEventListener("click", () => {
   if (tutorial.active) {
     tutorial.active = false;
-    tutorialPanel.hidden = true;
+    hud.tutorialPanel.hidden = true;
     resetRace(3);
   } else if (tutorial.completed) {
     tutorial.completed = false;
@@ -909,6 +931,7 @@ function update(deltaSeconds, timestamp) {
   const throttle =
     Number(pressedKeys.has("ArrowUp") || pressedKeys.has("w")) -
     Number(pressedKeys.has("ArrowDown") || pressedKeys.has("s"));
+  const speedBeforeControl = Math.max(0, player.forwardSpeed);
   const steering =
     Number(pressedKeys.has("ArrowRight") || pressedKeys.has("d")) -
     Number(pressedKeys.has("ArrowLeft") || pressedKeys.has("a"));
@@ -1059,6 +1082,7 @@ function update(deltaSeconds, timestamp) {
       race.previousProgress = raceProgress;
     }
   }
+  updateTutorial(throttle, speedBeforeControl);
   race.previousX = newCenterX;
 
   updateRaceHud(timestamp, surfaceAfterMove.distance <= 34);
