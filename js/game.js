@@ -2771,7 +2771,10 @@ function draw(timestamp) {
 
 let previousFrameTime = 0;
 function gameLoop(timestamp) {
-  const deltaSeconds = Math.min((timestamp - previousFrameTime) / 1000, 0.05);
+  const deltaSeconds = Math.max(
+    0,
+    Math.min((timestamp - previousFrameTime) / 1000, 0.05),
+  );
   previousFrameTime = timestamp;
 
   update(deltaSeconds, timestamp);
