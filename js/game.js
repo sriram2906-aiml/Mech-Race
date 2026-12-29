@@ -80,7 +80,7 @@ const tutorialSteps = [
   },
   {
     title: "Steer through the gates",
-    instructions: "Use LEFT / A and RIGHT / D to follow the green checkpoint gates.",
+    instructions: "Use LEFT / A and RIGHT / D to follow the gates and weave through the alternating pylons.",
   },
   {
     title: "Brake into the bend",
@@ -111,12 +111,9 @@ const trackWaypoints = [
   { x: 268, y: 82 },
   { x: 305, y: 83 },
   { x: 340, y: 85 },
-  { x: 360, y: 80 },
-  { x: 378, y: 78 },
-  { x: 393, y: 94 },
-  { x: 407, y: 103 },
-  { x: 421, y: 88 },
-  { x: 435, y: 101 },
+  { x: 373, y: 77 },
+  { x: 405, y: 84 },
+  { x: 425, y: 101 },
   { x: 451, y: 127 },
   { x: 477, y: 159 },
   { x: 509, y: 180 },
@@ -227,12 +224,32 @@ const trackHazards = [
     phase: 3200,
   },
 ];
-const chicaneProgress = getNearestTrackPosition(407, 96).progress;
+const chicaneProgress = getNearestTrackPosition(268, 82).progress;
 const trackObstacles = [
-  { distance: (chicaneProgress - 68 + trackLength) % trackLength, lateralOffset: 20, radius: 7, color: "#ffd27a" },
-  { distance: (chicaneProgress - 23 + trackLength) % trackLength, lateralOffset: -20, radius: 7, color: "#72e8dc" },
-  { distance: (chicaneProgress + 23) % trackLength, lateralOffset: 20, radius: 7, color: "#ffd27a" },
-  { distance: (chicaneProgress + 68) % trackLength, lateralOffset: -20, radius: 7, color: "#72e8dc" },
+  {
+    distance: (chicaneProgress - 68 + trackLength) % trackLength,
+    lateralOffset: 20,
+    radius: 7,
+    color: "#ffd27a",
+  },
+  {
+    distance: (chicaneProgress - 23 + trackLength) % trackLength,
+    lateralOffset: -20,
+    radius: 7,
+    color: "#72e8dc",
+  },
+  {
+    distance: (chicaneProgress + 23) % trackLength,
+    lateralOffset: 20,
+    radius: 7,
+    color: "#ffd27a",
+  },
+  {
+    distance: (chicaneProgress + 68) % trackLength,
+    lateralOffset: -20,
+    radius: 7,
+    color: "#72e8dc",
+  },
 ];
 const movingHazards = [
   {
